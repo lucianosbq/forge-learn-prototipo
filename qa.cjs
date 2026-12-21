@@ -3,17 +3,18 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const storage = new Map();
+let quizChoice = null;
 const nodes = new Map();
 const node = id => {
   if (!nodes.has(id)) nodes.set(id, { innerHTML:'', textContent:'', value:'', focus(){}, setAttribute(){}, classList:{toggle(){},contains(){return false}} });
   return nodes.get(id);
 };
 const sandbox = {
-  console, Date, setTimeout:()=>1, clearTimeout(){}, confirm:()=>true,
+  console, assert, Date, setQuizAnswer:value=>{quizChoice={value:String(value)}}, setInput:(id,value)=>{node(id).value=value}, setTimeout:()=>1, clearTimeout(){}, confirm:()=>true,
   localStorage:{getItem:k=>storage.get(k) || null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
-  document:{createElement:()=>({}), head:{appendChild(){},append(){}}, documentElement:{dataset:{}}, getElementById:node, querySelector:()=>null, addEventListener(){}, activeElement:null},
+  document:{createElement:()=>({}), head:{appendChild(){},append(){}}, documentElement:{dataset:{}}, getElementById:node, querySelector:selector=>selector.includes("quiz-")?quizChoice:null, addEventListener(){}, activeElement:null},
   location:{hash:'',pathname:'/',replace(){}}, history:{pushState(){}},
-  URL, Blob, FormData, scrollTo(){}, addEventListener(){}, navigator:{}
+  URL, Blob, FormData:class { constructor(data){this.data=data||{}} get(key){return this.data[key]} entries(){return Object.entries(this.data)[Symbol.iterator]()} [Symbol.iterator](){return this.entries()} }, scrollTo(){}, addEventListener(){}, navigator:{}
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
@@ -40,3 +41,50 @@ assert(sandbox.result.length>=40);
 assert.equal(new Set(sandbox.result).size,sandbox.result.length);
 assert(storage.size===1);
 console.log('Rotas renderizadas:',sandbox.result.length,sandbox.result.join(', '));
+
+vm.runInContext(`
+  studentActions.open('sql',10);
+  studentActions.finish();
+  assert.equal(state.route,'practice');
+  assert.equal(Boolean(state.student.completed['sql:10']),false);
+  setQuizAnswer(1); studentActions.answer(0);
+  setQuizAnswer(0); studentActions.answer(0);
+  setQuizAnswer(1); studentActions.answer(1);
+  assert.equal(state.activity.filter(x=>x.event==='practice_complete').length,1);
+  assert.equal(state.student.mastered[0],true);
+  assert.equal(state.student.mastered[1],true);
+  studentActions.returnLesson(); studentActions.finish();
+  assert.equal(state.student.completed['sql:10'],true);
+  studentActions.undoFinish();assert.equal(Boolean(state.student.completed['sql:10']),false);
+  studentActions.finish();
+  assert.equal(state.student.completed['sql:10'],true);
+  studentActions.discussion('Junções que duplicam linhas','sql',10);
+  setInput('ql','Junções que duplicam linhas');setInput('qt','Teste integrado: como contar cada pedido?');setInput('qb','Quero confirmar a soma por chave de pedido.');
+  const before=state.questions.length;
+  Community.createQuestion();
+  const question=state.questions.find(q=>q.title==='Teste integrado: como contar cada pedido?');
+  assert(question);assert.equal(question.lessonIndex,10);assert.equal(state.questions.length,before+1);
+  Community.createQuestion();assert.equal(state.questions.length,before+1);
+  Community.returnLesson(question.id);
+  assert.equal(state.student.lesson,10);
+  navigate('admin-inbox');ForgeAdmin.assign(question.id);
+  ForgeAdmin.respond({preventDefault(){},target:{reply:'Agrupe pela chave antes de agregar.'}},question.id);
+  assert.equal(question.status,'Respondida');
+  navigate('questions');Community.openQuestion(question.id);
+  assert(Community.unreadCount()>=1);
+  Community.resolve(question.id);assert.equal(question.status,'Resolvida');
+  Community.returnLesson(question.id);assert.equal(state.student.lesson,10);assert.equal(state.route,'lesson');
+  assert.equal(state.activity.filter(x=>x.event==='question_create'&&x.questionId===question.id).length,1);
+  assert(state.activity.some(x=>x.event==='question_resolve'&&x.questionId===question.id));
+  assert(ForgeAdmin.coreMetrics().returned>=1);
+  navigate('connections');Community.togglePeer();setInput('pf','Compare dois pedidos com o mesmo valor e agrupe pela chave.');Community.peerReview();Community.peerReview();
+  assert.equal(state.activity.filter(x=>x.event==='peer_review').length,1);
+  navigate('projects');setInput('project-title','Conferência de pedidos');setInput('project-desc','Regra de receita por chave de pedido.');studentActions.project();
+  const project=state.student.projects[0];studentActions.shareProject(project.id);studentActions.shareProject(project.id);
+  assert.equal(state.community.posts.filter(x=>x.projectId===project.id).length,1);
+  state.search='Junções';navigate('search');
+  assert(document.getElementById('app').innerHTML.includes('Junções que duplicam linhas'));
+  assert(studentActions.searchContent('Junções').some(x=>x.route==='lesson'));
+  save();
+  console.log('Core loop integrado: prática, pergunta única, resposta, confirmação, retorno exato, revisão, projeto e busca.');
+`,sandbox);

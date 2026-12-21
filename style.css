@@ -13,3 +13,17 @@
 .content .grid:has(> .card.metric){grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:stretch}
 .student-metrics .card.metric{min-height:105px}
 .topbar{justify-content:flex-end}.topbar .search{margin-right:auto}
+
+/* Course and lesson covers. Text remains readable and separate from illustration. */
+.student-course-art{height:auto!important;aspect-ratio:16/9}
+.student-course-art:has(img) span{display:none}
+.lesson-tile{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lesson-tile>div strong,.lesson-tile>div small{display:block;overflow-wrap:anywhere}
+.lesson-thumb{position:relative;display:block;aspect-ratio:16/9;width:100%;max-width:260px;overflow:hidden;border-radius:8px;background:#0b1e2d;isolation:isolate}
+.lesson-thumb img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.lesson-thumb b{position:absolute;bottom:6px;left:6px;padding:1px 7px;border-radius:5px;color:#fff;background:#081722;border:1px solid #6fb8e6;font-size:12px}
+.lesson-heading-cover{display:grid;grid-template-columns:minmax(105px,220px) minmax(0,1fr);gap:14px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 16px}
+.lesson-heading-cover strong,.lesson-heading-cover small{display:block}
+.lesson-heading-cover p{margin:2px 0}
+.credibility p.muted{margin-top:16px}
+@media(max-width:420px){.lesson-tile{grid-template-columns:85px minmax(0,1fr);gap:8px}.lesson-tile button{grid-column:2;justify-self:start;min-height:36px}.lesson-heading-cover{grid-template-columns:minmax(84px,120px) minmax(0,1fr)}}
