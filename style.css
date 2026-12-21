@@ -36,3 +36,5 @@
 :root{--control-border:#75899a;--blue:#246b9c}:root[data-theme=dark]{--control-border:#738d9e;--blue:#8ccbf5}
 input:not([type=checkbox]):not([type=radio]),textarea,select{border-color:var(--control-border)}
 .route-title{margin-bottom:20px}
+
+.navmark{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;color:#a6cce4}.navmark svg{width:21px;height:21px;display:block}.navbtn{gap:10px;min-height:41px}.navbtn[aria-current=page] .navmark{color:#ffb77f}.navbtn:hover .navmark{color:#fff}
