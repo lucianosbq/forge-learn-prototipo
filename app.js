@@ -16,6 +16,7 @@ const groups = {
  admin:[['Operação',[['admin-dashboard','Visão geral','⌂'],['admin-inbox','Central de tutoria','?'],['admin-moderation','Moderação','⚑'],['admin-members','Alunos e membros','○'],['admin-groups','Turmas e acessos','▦'],['admin-courses','Cursos e trilhas','▤'],['admin-content','Conteúdo e avaliações','✎'],['admin-events','Eventos','▦']]],['Gestão',[['admin-analytics','Aprendizagem e relatórios','◔'],['admin-certs','Certificados','✦'],['admin-automation','Automações','↻'],['admin-marketing','Comunicação e oferta','↗'],['admin-payments','Pagamentos','▣'],['admin-integrations','Integrações e IA','∞'],['admin-settings','Configurações','⚙'],['admin-audit','Auditoria','▤']]]]
 };
 const iconPaths = {
+ database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
  home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  book:'<path d="M12 6C9 3 5 3 3 4v15c4-1 7 0 9 2 2-2 5-3 9-2V4c-2-1-6-1-9 2v15"/>',
@@ -48,7 +49,8 @@ const iconPaths = {
 const routeIcons = {
  'student-home':'home',catalog:'grid',course:'book',lesson:'play',practice:'terminal',glossary:'glossary',notes:'note',projects:'folder',progress:'chart',certificates:'award',downloads:'download',ask:'sparkle','community-feed':'people',questions:'help',events:'calendar',notifications:'bell',profile:'user',spaces:'grid',members:'people',connections:'link',messages:'chat',challenges:'terminal',leaderboard:'award',resources:'book','admin-dashboard':'home','admin-inbox':'help','admin-moderation':'shield','admin-members':'people','admin-groups':'grid','admin-courses':'book','admin-content':'edit','admin-events':'calendar','admin-analytics':'chart','admin-certs':'award','admin-automation':'automation','admin-marketing':'megaphone','admin-payments':'card','admin-integrations':'plug','admin-settings':'settings','admin-audit':'audit'
 };
-function navIcon(route){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'+(iconPaths[routeIcons[route]]||iconPaths.grid)+'</svg>'}
+function lineIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'+(iconPaths[name]||iconPaths.grid)+'</svg>'}
+function navIcon(route){return lineIcon(routeIcons[route])}
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function js(value){return JSON.stringify(String(value))}
 function register(id,title,render){if(routes.has(id))throw Error('Rota duplicada: '+id);routes.set(id,{title,render})}

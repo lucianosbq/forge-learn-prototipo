@@ -1,12 +1,12 @@
 /* Comunidade Forge Learn — demonstração local com perfis e conteúdos fictícios. */
 (() => {
   const groups = [
-    {id:'sql', name:'SQL e análise de dados', category:'Turmas e trilhas', description:'Investigue indicadores, junções e consultas úteis.', icon:'SQL', count:24},
-    {id:'python', name:'Python e automação', category:'Turmas e trilhas', description:'Compartilhe scripts e automatize tarefas de análise.', icon:'PY', count:17},
-    {id:'bi', name:'BI e visualização', category:'Turmas e trilhas', description:'Construa dashboards que ajudam o negócio a decidir.', icon:'BI', count:21},
-    {id:'carreira', name:'Carreira em dados', category:'Conexões e carreira', description:'Troque experiências sobre portfólio, entrevistas e evolução.', icon:'CA', count:48},
-    {id:'projetos', name:'Projetos e portfólios', category:'Prática e colaboração', description:'Apresente seus projetos e peça uma avaliação estruturada.', icon:'PR', count:33},
-    {id:'boas-vindas', name:'Boas-vindas', category:'Conexões e carreira', description:'Conheça a comunidade, seus colegas e os combinados de convivência.', icon:'BV', count:52}
+    {id:'sql', name:'SQL e análise de dados', category:'Turmas e trilhas', description:'Investigue indicadores, junções e consultas úteis.', icon:'database', count:24},
+    {id:'python', name:'Python e automação', category:'Turmas e trilhas', description:'Compartilhe scripts e automatize tarefas de análise.', icon:'terminal', count:17},
+    {id:'bi', name:'BI e visualização', category:'Turmas e trilhas', description:'Construa dashboards que ajudam o negócio a decidir.', icon:'chart', count:21},
+    {id:'carreira', name:'Carreira em dados', category:'Conexões e carreira', description:'Troque experiências sobre portfólio, entrevistas e evolução.', icon:'award', count:48},
+    {id:'projetos', name:'Projetos e portfólios', category:'Prática e colaboração', description:'Apresente seus projetos e peça uma avaliação estruturada.', icon:'folder', count:33},
+    {id:'boas-vindas', name:'Boas-vindas', category:'Conexões e carreira', description:'Conheça a comunidade, seus colegas e os combinados de convivência.', icon:'people', count:52}
   ];
   const people = [
     {id:'lia', name:'Lia Martins', initials:'LM', role:'Analista de dados', group:'SQL A', interests:['SQL','Power BI'], bio:'Estudando como transformar relatórios em decisões.', available:true},
@@ -154,7 +154,7 @@
   function spaces(s) {
     const c=ensure(s);
     return heading('COMUNIDADE','Espaços','Encontre as conversas relacionadas à sua trilha, seus projetos e sua carreira.')+
-      cols(...groups.map(g=>card('<div class="row"><span class="cf-feature-icon">'+safe(g.icon)+'</span><span class="eyebrow">'+safe(g.category)+'</span></div><h2>'+safe(g.name)+'</h2><p>'+safe(g.description)+'</p>'+row(tag(g.id==='sql'?'Acesso por matrícula':'Espaço aberto'),tag(c.joined.includes(g.id)?'Participando':'Não inscrito'))+'<p class="muted">'+g.count+' participantes fictícios</p>'+row(g.id==='sql'?b('Abrir turma','spaceOpen',param(g.id),'primary'):b(c.joined.includes(g.id)?'Sair do espaço':'Participar','joinSpace',param(g.id),c.joined.includes(g.id)?'':'primary'),g.id==='sql'?'':b('Abrir espaço','spaceOpen',param(g.id))))));
+      cols(...groups.map(g=>card('<div class="row"><span class="cf-feature-icon" aria-hidden="true">'+lineIcon(g.icon)+'</span><span class="eyebrow">'+safe(g.category)+'</span></div><h2>'+safe(g.name)+'</h2><p>'+safe(g.description)+'</p>'+row(tag(g.id==='sql'?'Acesso por matrícula':'Espaço aberto'),tag(c.joined.includes(g.id)?'Participando':'Não inscrito'))+'<p class="muted">'+g.count+' participantes fictícios</p>'+row(g.id==='sql'?b('Abrir turma','spaceOpen',param(g.id)):b(c.joined.includes(g.id)?'Sair do espaço':'Participar','joinSpace',param(g.id),c.joined.includes(g.id)?'':'primary'),g.id==='sql'?'':b('Abrir espaço','spaceOpen',param(g.id))))));
   }
   function questionCard(q,c) {
     const following=c.following.includes(q.id), liked=c.helpful.includes(q.id);
@@ -391,7 +391,8 @@
       .cf-community-grid>* {min-width:0}
       .cf-community-grid .card {margin-bottom:0}
       .cf-avatar,.cf-feature-icon {display:inline-grid;place-items:center;flex:0 0 auto;width:44px;height:44px;border-radius:50%;font-weight:600;background:#E8833A;color:#0B1E2D;font-size:14px}
-      .cf-feature-icon {border-radius:12px;width:52px;height:52px}
+      .cf-feature-icon {border-radius:12px;width:52px;height:52px;background:var(--soft);color:var(--blue);border:1px solid var(--line)}
+      .cf-feature-icon svg{display:block;width:27px;height:27px}
       .cf-community-grid small,.cf-community-grid .muted {display:block}
       .cf-wrap,.cf-answer,.cf-comment,.cf-bubble {overflow-wrap:anywhere;white-space:pre-wrap}
       .cf-answer,.cf-comment {padding:.8rem;border:1px solid currentColor;border-radius:10px;margin:.5rem 0}
