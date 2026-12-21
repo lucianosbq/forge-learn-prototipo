@@ -12,7 +12,7 @@
   const empty = (heading,text) => '<div class="card"><h3>'+esc(heading)+'</h3><p class="muted">'+esc(text)+'</p></div>';
   const card = (heading,body,description='') => '<section class="card stack"><h2>'+esc(heading)+'</h2>'+ (description?'<p class="muted">'+esc(description)+'</p>':'')+body+'</section>';
   const metric = (name,value,sub='') => '<article class="card metric"><p class="muted">'+esc(name)+'</p><strong style="font-size:2rem">'+esc(value)+'</strong><small class="muted">'+esc(sub)+'</small></article>';
-  const table = (head,rows) => '<div style="overflow-x:auto"><table class="table"><thead><tr>'+head.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const table = (head,rows) => '<div style="overflow-x:auto"><table class="table"><thead><tr>'+head.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+head.length+'">Nenhum registro encontrado. Revise os filtros.</td></tr>')+'</tbody></table></div>';
   const grid = html => '<div class="grid">'+html+'</div>';
   const row = html => '<div class="row">'+html+'</div>';
   const button = (name,action,primary=false) => act(name,'ForgeAdmin.'+action,primary?'primary':'');
@@ -101,7 +101,27 @@
       audit:[{date:'21/12/2026 09:00',what:'Demonstração iniciada',detail:'Dados sintéticos de exemplo e interações locais.'}],
       preview:null
     };
-    return s.admin;
+    const d=s.admin;
+    const titles={sql:'SQL para análise de dados',python:'Python para dados',ai:'IA aplicada à análise',bi:'BI para decisões'};
+    const specs={sql:{levels:6,lessons:24},python:{levels:3,lessons:4},ai:{levels:3,lessons:4},bi:{levels:3,lessons:4}};
+    if(!d.catalogAligned){
+      for(const [id,catalogId] of [[1,'sql'],[2,'python'],[3,'ai']]){
+        const c=d.courses.find(item=>item.id===id);
+        if(!c)continue;
+        const previous=c.title;
+        c.catalogId=catalogId;c.title=titles[catalogId];
+        if(!c.edited)c.availability='Disponível';
+        c.levels=specs[catalogId].levels;
+        c.lessons=specs[catalogId].lessons+d.lessons.filter(l=>l.course===previous&&l.id>25).length;
+        if(previous!==c.title)for(const record of [...d.groups,...d.lessons,...d.certs])if(record.course===previous)record.course=c.title;
+      }
+      // The ID of a newly-created course in an old session may already be four.
+      let bi=d.courses.find(item=>normalized(item.title)===normalized(titles.bi));
+      if(!bi){bi={id:nextId(d.courses),title:titles.bi,category:'Negócios',availability:'Disponível',description:'Do indicador confiável ao painel que orienta decisões.',...specs.bi};d.courses.push(bi);}
+      bi.catalogId='bi';
+      d.catalogAligned=true;
+    }
+    return d;
   }
   function memberTable(m) {return table(['Pessoa','Turma e acesso','Progresso','Último acesso','Ação'],m.map(x=>[
     '<strong>'+esc(x.name)+'</strong><br><small class="muted">'+esc(x.role)+'</small>',
@@ -125,12 +145,12 @@
     m.tags=raw.filter((tag,i)=>raw.findIndex(t=>normalized(t)===normalized(tag))===i).slice(0,10);
     done('Etiquetas atualizadas',m.name+' · '+m.tags.length);
   };
-  Admin.createGroup = e => {e.preventDefault();const f=new FormData(e.target),d=data(),name=String(f.get('name')).trim();if(!name)return;if(d.groups.some(g=>g.name.toLowerCase()===name.toLowerCase()))return toast('Já existe uma turma com esse nome.');d.groups.push({id:nextId(d.groups),name,type:f.get('type'),course:f.get('course'),owner:f.get('owner'),access:f.get('access'),status:'Em preparação'});done('Turma criada',name);};
+  Admin.createGroup = e => {e.preventDefault();const f=new FormData(e.target),d=data(),name=String(f.get('name')).trim();if(!name)return toast('Informe um nome válido para a turma.');if(d.groups.some(g=>g.name.toLowerCase()===name.toLowerCase()))return toast('Já existe uma turma com esse nome.');d.groups.push({id:nextId(d.groups),name,type:f.get('type'),course:f.get('course'),owner:f.get('owner'),access:f.get('access'),status:'Em preparação'});done('Turma criada',name);};
   Admin.group = id => {const g=data().groups.find(x=>x.id===id);if(!g)return;g.status=g.status==='Ativa'?'Em preparação':'Ativa';done('Situação da turma atualizada',g.name);};
-  Admin.createCourse = e => {e.preventDefault();const f=new FormData(e.target),d=data(),title=String(f.get('title')).trim();if(!title)return;if(d.courses.some(c=>c.title.toLowerCase()===title.toLowerCase()))return toast('Este curso já existe.');d.courses.push({id:nextId(d.courses),title,category:f.get('category'),levels:0,lessons:0,availability:'Rascunho',description:f.get('description')});done('Curso em rascunho',title);};
+  Admin.createCourse = e => {e.preventDefault();const f=new FormData(e.target),d=data(),title=String(f.get('title')).trim();if(!title)return toast('Informe um nome válido para o curso.');if(d.courses.some(c=>c.title.toLowerCase()===title.toLowerCase()))return toast('Este curso já existe.');d.courses.push({id:nextId(d.courses),title,category:f.get('category'),levels:0,lessons:0,availability:'Rascunho',description:f.get('description')});done('Curso em rascunho',title);};
    Admin.course = id => {
      const d=data(),x=d.courses.find(x=>x.id===id);if(!x)return;
-     if(x.id>3&&x.availability!=='Disponível'&&!d.lessons.some(l=>l.course===x.title&&(l.state==='Disponível'||l.published)))return toast('Aprove primeiro uma aula deste curso.');
+     if(!x.catalogId&&x.availability!=='Disponível'&&!d.lessons.some(l=>l.course===x.title&&(l.state==='Disponível'||l.published)))return toast('Aprove primeiro uma aula deste curso.');
      x.edited=true;x.availability=x.availability==='Disponível'?'Em preparação':'Disponível';
      done('Visibilidade simulada',x.title+' · '+x.availability);
    };
@@ -138,7 +158,7 @@
    const lessonSnapshot = x => ({id:x.id,title:x.title,description:x.objective,objective:x.objective,status:'Disponível',version:x.version,format:x.format,body:x.body,originalTitle:x.originalTitle??null,changed:true});
    Admin.getCourseEdits = () => {
      const d=data();
-     return d.courses.map(c=>({id:c.id,title:c.title,description:c.description,status:c.availability,category:c.category,existing:c.id<=3,changed:Boolean(c.edited||c.id>3),lessons:d.lessons.filter(l=>l.course===c.title).map(l=>{
+     return d.courses.map(c=>({id:c.id,title:c.title,description:c.description,status:c.availability,category:c.category,catalogId:c.catalogId,existing:Boolean(c.catalogId),changed:Boolean(c.edited||!c.catalogId),lessons:d.lessons.filter(l=>l.course===c.title).map(l=>{
        if(l.published)return {...l.published};
        return {id:l.id,title:l.title,description:l.objective,objective:l.objective,status:l.state,version:l.version,format:l.format,body:l.body,originalTitle:l.originalTitle??null,changed:Boolean(l.edited)};
      })}));
@@ -153,7 +173,7 @@
    };
    Admin.saveLesson = (e,id) => {
      e.preventDefault();const f=new FormData(e.target),x=data().lessons.find(x=>x.id===id);if(!x)return;
-     const title=String(f.get('title')||'').trim();if(!title)return;
+     const title=String(f.get('title')||'').trim();if(!title)return toast('Informe um título válido para a aula.');
      if(data().lessons.some(l=>l!==x&&l.course===x.course&&normalized(l.title)===normalized(title)))return toast('Existe outra aula com esse título.');
      if(x.edited===undefined&&x.id<=25)x.originalTitle=x.title;
      if(x.state==='Disponível'&&x.edited&&!x.published)x.published=lessonSnapshot(x);
@@ -175,7 +195,7 @@
    };
    Admin.respond = (e,id) => {
      e.preventDefault();const q=visibleQueue(state).find(x=>Number(x.id)===Number(id)),reply=String(new FormData(e.target).get('reply')||'').trim();
-     if(!q||!reply||q.status==='Resolvida')return;
+     if(!q||q.status==='Resolvida')return;if(!reply)return toast('Escreva uma resposta antes de salvar.');
      if(q.status==='Respondida'&&q.reply===reply)return toast('Esta resposta já foi registrada.');
      if(q.reply&&q.reply!==reply){
        q.replyHistory ||= [];q.replyHistory.push({owner:q.owner,reply:q.reply});
@@ -188,7 +208,7 @@
      done('Resposta registrada',q.title+' · aguardando a confirmação do autor');
    };
   Admin.moderate = (e,kind,id) => {
-    e.preventDefault();const list=kind==='question'?qs(state):(state.community?.posts||[]);
+    e.preventDefault();const list=kind==='question'?qs(state):kind==='chat'?(window.Community?.init?.(state)?.chatReports||[]):(state.community?.posts||[]);
     const x=list.find(r=>Number(r.id)===Number(id));if(!x)return;
     const f=new FormData(e.target),decision=f.get('decision'),reason=String(f.get('reason')||'').trim();
     if(!['Em revisão','Liberada','Ocultada'].includes(decision))return toast('Selecione a decisão.');
@@ -235,7 +255,7 @@
   };
   Admin.createRule = e => {
     e.preventDefault();const f=new FormData(e.target),d=data(),name=String(f.get('name')||'').trim();
-    if(!name)return;
+    if(!name)return toast('Informe um nome válido para a regra.');
     if(d.automations.some(a=>normalized(a.name)===normalized(name)))return toast('Já existe uma regra com esse nome.');
     const trigger=f.get('trigger'),hours=trigger==='Pergunta aberta'?Math.min(720,Math.max(0,Number(f.get('hours')||0)||0)):0;
     const condition=trigger==='Pergunta aberta'?(hours?hours+'h desde a última abertura':'Qualquer pergunta em aberto'):trigger==='Pergunta respondida'?'Resposta aguardando confirmação':'Sem primeiro acesso';
@@ -350,10 +370,10 @@
       card('Exportar fila filtrada',button('Baixar '+list.length+' registros em CSV','downloadCSV()'),'Inclui identificadores e estados, no mesmo recorte da fila.');
   });
   register('admin-moderation','Moderação da comunidade',s=>{
-    const flags=[...qs(s).filter(q=>q.flag||q.moderationHistory?.length||q.moderation==='Ocultada'||q.moderation==='Em revisão').map(q=>({...q,kind:'question'})),...(s.community?.posts||[]).filter(q=>q.flag||q.moderationHistory?.length||q.moderation==='Ocultada'||q.moderation==='Em revisão').map(q=>({...q,kind:'post'}))];
+    const flags=[...qs(s).filter(q=>q.flag||q.moderationHistory?.length||q.moderation==='Ocultada'||q.moderation==='Em revisão').map(q=>({...q,kind:'question'})),...(s.community?.posts||[]).filter(q=>q.flag||q.moderationHistory?.length||q.moderation==='Ocultada'||q.moderation==='Em revisão').map(q=>({...q,kind:'post'})),...(window.Community?.init?.(s)?.chatReports||[]).map(q=>({...q,kind:'chat'}))];
     const list=flags.filter(q=>matchesGroup(q.moderation||'Aguardando revisão','mod-status'));
     return card('Sinalizações e histórico',filterBox('mod-status','Estado',['Aguardando revisão','Em revisão','Liberada','Ocultada'])+
-      list.map(q=>'<article class="card stack"><h3>'+esc(q.title)+'</h3>'+status(q.moderation||'Aguardando revisão')+'<p>'+esc(q.body||'')+'</p><small>'+esc(q.kind==='question'?'Pergunta · '+(q.group||'Turma'):'Publicação · '+(q.space||'Comunidade'))+'</small>'+
+      list.map(q=>'<article class="card stack"><h3>'+esc(q.title)+'</h3>'+status(q.moderation||'Aguardando revisão')+'<p>'+esc(q.body||'')+'</p><small>'+esc(q.kind==='question'?'Pergunta · '+(q.group||'Turma'):q.kind==='chat'?'Conversa sinalizada · demonstração local':'Publicação · '+(q.space||'Comunidade'))+'</small>'+
         form("moderate(event,'"+q.kind+"',"+Number(q.id)+")",options('Decisão','decision',['Em revisão','Liberada','Ocultada'],q.moderation)+field('Motivo interno','reason','','required'),'Registrar decisão')+
         '<details><summary>Histórico de decisões</summary>'+((q.moderationHistory||[]).map(h=>'<p>'+esc(h.decision)+' · '+esc(h.reason)+' · '+esc(h.at)+'</p>').join('')||'<p>Sem decisão registrada.</p>')+'</details></article>').join('')+(list.length?'':'<p class="muted">Nenhum conteúdo neste filtro.</p>'),'Decisões de conteúdo e solução pedagógica possuem registros separados.')+
       card('Política do espaço','<p>Interaja com respeito, preserve dados de clientes, peça autorização para exemplos pessoais e use os canais da turma para apoiar os colegas.</p>'+go('admin-settings','Preferências de moderação'));

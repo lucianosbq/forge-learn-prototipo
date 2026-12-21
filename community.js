@@ -48,16 +48,38 @@
     ],
     following:[], helpful:[], resourceSaved:[], shownRank:false, points:0, peer:false, peerFeedback:'', peerReviewed:false, chatMuted:[], search:'', feedMode:'Todos', activeSpace:'', questionFilter:'Todas', questionSearch:'', memberSearch:'', eventFilter:'Todos', selectedQuestion:null, composedLesson:'', memberProfile:'', resourceSearch:'',
     memberInterest:'Todos', memberAvailable:false, directoryVisible:true, dmEnabled:true, noticeFilter:'Caixa de entrada',
-    preferences:{Perguntas:true,Conexões:true,Eventos:true,Reconhecimento:true,Publicações:true,Mensagens:true,Resumo:true}, selectedEvent:'', selectedPost:null, resourceMode:'Todos', feedSort:'Recentes', pollAnswers:{}, pollTitle:'', pollChoices:''
+    chatReports:[], preferences:{Perguntas:true,Conexões:true,Eventos:true,Reconhecimento:true,Publicações:true,Mensagens:true,Resumo:true}, selectedEvent:'', selectedPost:null, resourceMode:'Todos', feedSort:'Recentes', pollAnswers:{}, pollTitle:'', pollChoices:''
   };
   const clone=value=>JSON.parse(JSON.stringify(value));
   function ensure(s=state) {
     s.community ||= clone(defaults);
     for (const [key,value] of Object.entries(defaults)) if (s.community[key]===undefined) s.community[key]=clone(value);
     if (!Array.isArray(s.questions)) s.questions=clone(initialQuestions);
-    return s.community;
+    const c=s.community,p=s.student?.profile;
+    if(!c.learningPreferencesSynced){
+      c.preferences={...defaults.preferences,...c.preferences};
+      if(p){c.directoryVisible=c.directoryVisible!==false&&p.publicProfile!==false;c.preferences.Perguntas=c.preferences.Perguntas!==false&&p.notifications!==false;c.preferences.Resumo=c.preferences.Resumo!==false&&p.digest!==false;}
+      c.learningPreferencesSynced=true;
+    }
+    if(!c.directoryVisible)c.shownRank=false;
+    if(p){p.publicProfile=c.directoryVisible;p.notifications=c.preferences.Perguntas;p.digest=c.preferences.Resumo;}
+    const oldReports=c.chatReports;
+    if(oldReports.some(item=>typeof item==='string')){
+      const reports=oldReports.filter(item=>typeof item!=='string');
+      for(const memberId of oldReports.filter(item=>typeof item==='string')){
+        if(!reports.some(report=>report.memberId===memberId))reports.push(makeChatReport(c, memberId, Math.max(0,...reports.map(report=>Number(report.id)||0))+1));
+      }
+      c.chatReports=reports;
+    }
+    return c;
   }
+  function makeChatReport(c,memberId,id) {
+    const member=people.find(p=>p.id===memberId);
+    return {id,memberId,title:'Conversa com '+(member?.name||memberId),body:(c.messages[memberId]||[]).slice(-10).map(m=>m.author+': '+m.text).join(' | '),moderation:'Em revisão',flag:true,moderationHistory:[]};
+  }
+  const chatReport=(c,id)=>c.chatReports.find(report=>report.memberId===id);
   const get = () => ensure();
+  function lessonLink(q) {return window.studentActions?.resolveLesson?.(q.lesson,q.courseId,q.lessonIndex)||null;}
   const nextId = items => Math.max(0,...items.map(i=>Number(i.id)||0))+1;
   const nameOf = id => groups.find(g=>g.id===id)?.name || id;
   const same = (a,b)=>String(a||'').trim().normalize('NFC').toLocaleLowerCase('pt-BR')===String(b||'').trim().normalize('NFC').toLocaleLowerCase('pt-BR');
@@ -141,7 +163,7 @@
     return card(row(tag(q.status),'<small class="muted">Turma '+safe(q.group)+' · '+safe(q.time)+'</small>')+
       '<h2>'+safe(q.title)+'</h2><p class="cf-wrap">'+safe(q.body)+'</p><p class="muted">'+safe(q.author)+' · Aula: '+safe(q.lesson||'Discussão geral')+'</p>'+
       (reply && (expanded||q.status!=='Aberta')?reply:'')+
-      row(b(expanded?'Ocultar detalhes':'Abrir pergunta','selectQuestion',num(q.id)),b(following?'Deixar de acompanhar':'Acompanhar','followQuestion',num(q.id)),b('Retornar à aula','returnLesson',num(q.id)))+
+      row(b(expanded?'Ocultar detalhes':'Abrir pergunta','selectQuestion',num(q.id)),b(following?'Deixar de acompanhar':'Acompanhar','followQuestion',num(q.id)),(lessonLink(q)?b('Retornar à aula','returnLesson',num(q.id)):'<span class="muted">Sem aula vinculada</span>'))+
       (expanded?'<div class="stack">'+(q.replyHistory?.length?'<details><summary>Respostas anteriores ('+q.replyHistory.length+')</summary>'+q.replyHistory.map(previous=>'<div class="cf-answer"><strong>'+safe(previous.owner||'Tutoria')+'</strong><p>'+safe(previous.reply)+'</p></div>').join('')+'</details>':'')+(q.status==='Aberta'&&q.own?'<p class="muted">Sua pergunta aguarda resposta. Você pode testar a ideia com um colega enquanto isso.</p><p>Veja a <button class="btn" type="button" onclick="navigate(\'connections\')">revisão por pares</button>.</p>':'')+
       (q.own&&q.status==='Respondida'?b('Confirmar que resolveu','resolve',num(q.id),'primary'):'')+
       (q.own&&q.status!=='Aberta'?b('Reabrir dúvida','reopen',num(q.id)):'')+b(q.flag?'Denúncia registrada':'Denunciar conteúdo','flagQuestion',num(q.id))+'</div>':''));
@@ -191,11 +213,12 @@
     const person=list.find(p=>p.id===c.activeChat)||list[0];
     if(!person) return heading('CONEXÕES','Mensagens','Conversas individuais com conexões aceitas.')+empty('Conecte-se a um colega para começar uma conversa.')+go('members','Encontrar colegas','primary');
     c.activeChat=person.id;
-    const history=c.messages[person.id]||[];
+    const report=chatReport(c,person.id),hidden=report?.moderation==='Ocultada';
+    const history=hidden?[]:c.messages[person.id]||[];
     return heading('CONEXÕES','Mensagens','Troque mensagens com quem aceitou sua conexão. O histórico desta demonstração fica no navegador.')+
-      '<div class="cf-community-grid"><section class="stack">'+card('<div class="row">'+avatar(person)+'<h2>'+safe(person.name)+'</h2></div>'+row(b(c.chatMuted.includes(person.id)?'Ativar avisos':'Silenciar','muteChat',param(person.id)),b('Denunciar conversa','reportChat',param(person.id)),b('Bloquear','block',param(person.id)))+
-      '<div class="cf-thread" role="log" aria-label="Histórico da conversa">'+(history.map(m=>'<div class="cf-bubble '+(m.author==='Você'?'own':'')+'"><strong>'+safe(m.author)+'</strong><p>'+safe(m.text)+'</p><small class="muted">'+safe(m.time)+'</small></div>').join('')||'<p class="muted">Envie uma saudação para começar.</p>')+'</div>'+
-      form(field('dm','Sua mensagem','Escreva algo relacionado à aprendizagem.')+btnSubmit('Enviar mensagem'),inline('sendChat',param(person.id))))+'</section><aside class="stack">'+card('<h2>Conversas</h2>'+list.map(p=>row(avatar(p),b(p.name,'chatOpen',param(p.id),p.id===person.id?'primary':''))).join(''))+'</aside></div>';
+      '<div class="cf-community-grid"><section class="stack">'+card('<div class="row">'+avatar(person)+'<h2>'+safe(person.name)+'</h2></div>'+row(b(c.chatMuted.includes(person.id)?'Ativar avisos':'Silenciar','muteChat',param(person.id)),(chatReport(c,person.id)?.flag?'<span class="badge">Denúncia em revisão</span>':b('Denunciar conversa','reportChat',param(person.id))),b('Bloquear','block',param(person.id)))+
+      '<div class="cf-thread" role="log" aria-label="Histórico da conversa">'+(history.map(m=>'<div class="cf-bubble '+(m.author==='Você'?'own':'')+'"><strong>'+safe(m.author)+'</strong><p>'+safe(m.text)+'</p><small class="muted">'+safe(m.time)+'</small></div>').join('')||(hidden?'<p class="muted">Histórico ocultado pela moderação na demonstração.</p>':'<p class="muted">Envie uma saudação para começar.</p>'))+'</div>'+
+      (hidden?'<p>Envio indisponível enquanto a decisão estiver em vigor.</p>':!c.dmEnabled?'<p>Mensagens diretas desativadas nas suas preferências. '+go('members','Rever privacidade')+'</p>':form(field('dm','Sua mensagem','Escreva algo relacionado à aprendizagem.')+btnSubmit('Enviar mensagem'),inline('sendChat',param(person.id)))))+'</section><aside class="stack">'+card('<h2>Conversas</h2>'+list.map(p=>row(avatar(p),b(p.name,'chatOpen',param(p.id),p.id===person.id?'primary':''))).join(''))+'</aside></div>';
   }
   function eventDate(e){const date=new Date(e.day+'T12:00:00');return Number.isNaN(date.getTime())?safe(e.day):new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',weekday:'short'}).format(date);}
   function events(s) {
@@ -243,7 +266,7 @@
     return heading('ATIVIDADE','Notificações','Volte diretamente à pergunta, conversa ou encontro que precisa da sua atenção.')+
       card(row('<strong>'+live.filter(n=>!n.read).length+' não lidas</strong>',b('Marcar todas como lidas','allRead'))+
       form(select('nf','Mostrar',['Caixa de entrada','Não lidas','Perguntas','Conexões','Eventos','Reconhecimento','Publicações','Mensagens','Arquivadas'],c.noticeFilter)+btnSubmit('Filtrar'),inline('noticeFilter')))+
-      card('<details><summary>Preferências de avisos</summary><p class="muted">Selecione as categorias de avisos locais que deseja receber. E-mail e push ainda dependem de integração.</p>'+
+      card('<details '+(c.preferencesOpen?'open':'')+'><summary>Preferências de avisos</summary><p class="muted">Selecione as categorias de avisos locais que deseja receber. E-mail e push ainda dependem de integração.</p>'+
       form(Object.keys(c.preferences).map(key=>'<label class="field"><input type="checkbox" id="pref-'+safe(key)+'" '+(c.preferences[key]?'checked':'')+'> '+safe(key==='Resumo'?'Resumo de atividade (prévia nesta tela)':key)+'</label>').join('')+btnSubmit('Salvar preferências'),inline('savePreferences'))+'</details>'+
       (c.preferences.Resumo?'<details><summary>Prévia do resumo das suas comunidades</summary><ul><li>'+c.posts.filter(p=>c.joined.includes(p.space)&&canReadPost(c,p)).length+' publicações de espaços que você acompanha</li><li>'+visibleQuestions(s).filter(q=>q.own&&q.status==='Respondida').length+' respostas aguardando sua revisão</li><li>'+c.events.filter(e=>e.joined&&e.status!=='Cancelado').length+' inscrições em encontros</li></ul></details>':''))+
       (list.length?list.map(n=>card(row(tag(n.archived?'Arquivada':n.read?'Lida':'Nova'),tag(n.category||categoryOf(n.target)),'<small class="muted">'+safe(n.time)+'</small>')+'<h2>'+safe(n.text)+'</h2>'+row(b('Abrir','openNotification',num(n.id)),n.read?'':b('Marcar como lida','readNotification',num(n.id)),b(n.archived?'Restaurar à caixa':'Arquivar','archiveNotification',num(n.id))))).join(''):empty('Nenhuma notificação corresponde aos filtros.'));
@@ -257,7 +280,15 @@
     setTimeout(()=>URL.revokeObjectURL(url),500);
   }
   const api = {
-    init:ensure, newQuestion(lesson){const c=get();c.composedLesson=lesson;c.composedCourse=state.student?.course;c.composedIndex=state.student?.lesson;c.questionFilter='Todas';c.questionSearch='';save();navigate('questions');},
+    init:ensure,
+    setLearningPreferences(profile){
+      const {publicProfile,notifications,digest}=profile;
+      const c=get();
+      c.directoryVisible=publicProfile;c.preferences.Perguntas=notifications;c.preferences.Resumo=digest;
+      if(!c.directoryVisible)c.shownRank=false;
+      ensure();
+    },
+    newQuestion(lesson){const c=get();c.composedLesson=lesson;const linked=window.studentActions?.resolveLesson?.(lesson,state.student?.course,state.student?.lesson);c.composedCourse=linked?.courseId;c.composedIndex=linked?.lessonIndex;c.questionFilter='Todas';c.questionSearch='';save();navigate('questions');},
     notify(text,target,questionId=null){
       const q=questionId!=null&&state.questions.find(item=>item.id===questionId);
       const version=q?replyKey(q):'';
@@ -295,17 +326,17 @@
       if(old!==undefined&&p.poll[old])p.poll[old].votes=Math.max(0,p.poll[old].votes-1);
       c.pollAnswers[id]=choice;p.poll[choice].votes=(p.poll[choice].votes||0)+1;finish('Voto registrado.');
     },
-    shareProject(title,desc,id=null){const c=get();if(!title||!desc)return false;const existing=c.posts.find(p=>p.space==='projetos'&&p.author==='Você'&&((id!==null&&p.projectId===id)||same(p.title,title)&&same(p.body,desc)));if(existing)return true;if(!c.joined.includes('projetos'))c.joined.push('projetos');c.posts.unshift({id:nextId(c.posts),projectId:id,author:'Você',title,body:desc,space:'projetos',time:'Agora',likes:0,liked:false,saved:false,comments:[],flag:false,moderation:'Liberada'});save();return true;},
+    shareProject(title,desc,id=null){const c=get();if(!title||!desc)return false;const existing=c.posts.find(p=>p.space==='projetos'&&p.author==='Você'&&((id!==null&&p.projectId===id)||same(p.title,title)&&same(p.body,desc)));if(!c.joined.includes('projetos'))c.joined.push('projetos');if(!existing)c.posts.unshift({id:nextId(c.posts),projectId:id,author:'Você',title,body:desc,space:'projetos',time:'Agora',likes:0,liked:false,saved:false,comments:[],flag:false,moderation:'Liberada'});c.activeSpace='projetos';c.selectedPost=existing?.id||c.posts[0].id;c.search='';c.feedMode='Todos';c.feedSort='Recentes';save();return true;},
     filterFeed(){const c=get();c.search=val('fs');c.feedMode=val('fm');c.feedSort=val('fo')||'Recentes';c.activeSpace=val('fp');finish();},
     likePost(id){const p=findPost(id);if(!p||!canPost(get(),p.space))return;p.liked=!p.liked;p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));finish();},
     savePost(id){const p=findPost(id);if(!p)return;p.saved=!p.saved;finish(p.saved?'Publicação salva.':'Publicação removida dos salvos.');},
     flagPost(id){const p=findPost(id);if(!p||p.flag)return;p.flag=true;p.moderation='Em revisão';finish('Publicação encaminhada à moderação.');},
-    commentPost(id){const p=findPost(id),text=val('pc'+id);if(!p||!text||!canPost(get(),p.space)){toast('Participe do espaço e escreva um comentário.');return;}p.comments||=[];if(p.comments.some(c=>c.author==='Você'&&same(c.text,text))){toast('Este comentário já está registrado.');return;}p.comments.push({author:'Você',text});finish('Comentário registrado.');},
+    commentPost(id){const p=findPost(id),text=val('pc'+id);if(!p||!text||!canPost(get(),p.space)){toast('Participe do espaço e escreva um comentário.');return;}p.comments||=[];if(p.comments.some(c=>c.author==='Você'&&same(c.text,text))){toast('Este comentário já está registrado.');return;}p.comments.push({author:'Você',text});get().selectedPost=id;finish('Comentário registrado.');},
     joinSpace(id){const c=get();if(id==='sql'||!groups.some(g=>g.id===id)){toast('O acesso à turma acompanha a matrícula demonstrativa.');return;}const joined=toggle(c.joined,id);finish(joined?'Você entrou no espaço.':'Você saiu do espaço.');},
     spaceOpen(id){const c=get();c.activeSpace=id;c.feedMode='Todos';c.search='';save();navigate('community-feed');},
     filterQuestions(){const c=get();c.questionSearch=val('qs');c.questionFilter=val('qf');finish();},
-    createQuestion(){const c=get();const lesson=val('ql'),title=val('qt'),body=val('qb');if(!lesson||!title||!body){toast('Preencha a aula, o título e a dúvida.');return;}const existing=state.questions.find(q=>q.group==='SQL A'&&same(q.lesson,lesson)&&same(q.title,title)&&q.moderation!=='Ocultada');if(existing){c.selectedQuestion=existing.id;c.questionSearch='';c.questionFilter='Todas';finish('Já existe uma pergunta com este título nesta aula. Acompanhe a discussão.');return;}const q={id:nextId(state.questions),title,body,author:'Você',group:'SQL A',lesson,status:'Aberta',owner:'',reply:'',flag:false,time:'Agora',own:true,helpful:0,courseId:same(c.composedLesson,lesson)?c.composedCourse:undefined,lessonIndex:same(c.composedLesson,lesson)?c.composedIndex:undefined};state.questions.unshift(q);if(typeof track==='function')track('question_create',{questionId:q.id,author:'Você',course:q.courseId,lesson:q.lesson,group:q.group});c.selectedQuestion=q.id;c.questionSearch='';c.questionFilter='Todas';c.composedLesson=lesson;finish('Pergunta registrada e disponível à tutoria.');},
-    returnLesson(id){const q=findQuestion(id);if(!q){toast('Pergunta indisponível.');return;}if(q&&typeof track==='function')track('return_to_lesson',{questionId:id,author:'Você',lesson:q.lesson,course:q.courseId||'sql',group:q.group});if(q.courseId&&Number.isInteger(q.lessonIndex)&&globalThis.studentActions?.open)globalThis.studentActions.open(q.courseId,q.lessonIndex);else navigate('lesson');},
+    createQuestion(){const c=get();const lesson=val('ql'),title=val('qt'),body=val('qb');if(!lesson||!title||!body){toast('Preencha a aula, o título e a dúvida.');return;}const existing=state.questions.find(q=>q.group==='SQL A'&&same(q.lesson,lesson)&&same(q.title,title)&&q.moderation!=='Ocultada');if(existing){c.selectedQuestion=existing.id;c.questionSearch='';c.questionFilter='Todas';finish('Já existe uma pergunta com este título nesta aula. Acompanhe a discussão.');return;}const link=window.studentActions?.resolveLesson?.(lesson,c.composedCourse,c.composedIndex);const q={id:nextId(state.questions),title,body,author:'Você',group:'SQL A',lesson,status:'Aberta',owner:'',reply:'',flag:false,time:'Agora',own:true,helpful:0,...link};state.questions.unshift(q);if(typeof track==='function')track('question_create',{questionId:q.id,author:'Você',course:q.courseId,lesson:q.lesson,group:q.group});c.selectedQuestion=q.id;c.questionSearch='';c.questionFilter='Todas';c.composedLesson=lesson;c.composedCourse=link?.courseId;c.composedIndex=link?.lessonIndex;finish('Pergunta registrada e disponível à tutoria.');},
+    returnLesson(id){const q=findQuestion(id);if(!q){toast('Pergunta indisponível.');return;}const link=lessonLink(q);if(!link){toast('Esta pergunta não tem uma aula vinculada.');return;}if(typeof track==='function')track('return_to_lesson',{questionId:id,author:'Você',lesson:q.lesson,course:link.courseId,group:q.group});window.studentActions.open(link.courseId,link.lessonIndex);},
     selectQuestion(id){const c=get();c.selectedQuestion=c.selectedQuestion===id?null:id;finish();},
     openQuestion(id){if(!findQuestion(id)){toast('Esta pergunta não está disponível para a sua turma.');return;}const c=get();c.selectedQuestion=id;c.questionFilter='Todas';c.questionSearch='';save();navigate('questions');},
     resolve(id){const q=findQuestion(id);if(!q?.own||q.status!=='Respondida')return;q.status='Resolvida';if(typeof track==='function')track('question_resolve',{questionId:q.id,author:'Você',lesson:q.lesson,group:q.group});finish('Dúvida resolvida. Retome sua prática para testar a solução.');},
@@ -326,8 +357,8 @@
     peerReview(){const c=get(),value=val('pf');if(!c.peer||c.blocked.includes('lia')||!value||c.peerReviewed){toast('Participe de uma dupla e registre um feedback específico.');return;}c.peerFeedback=value;c.peerReviewed=true;if(typeof track==='function')track('peer_review',{id:'sql-join-01',author:'Você',recipient:'Lia Martins'});updatePoints(25);note(state,'Sua revisão foi registrada. Confira a evolução.','leaderboard');finish('Revisão registrada. +25 pontos de contribuição.');},
     chatOpen(id){const c=get();if(!c.dmEnabled||c.blocked.includes(id)||!c.connections.includes(id)){toast('É necessário ativar mensagens e aceitar a conexão para conversar.');return;}c.activeChat=id;save();navigate('messages');},
     muteChat(id){const c=get();finish(toggle(c.chatMuted,id)?'Avisos silenciados.':'Avisos ativados.');},
-    reportChat(id){const c=get();c.chatReports||=[];if(!c.chatReports.includes(id))c.chatReports.push(id);finish('Conversa sinalizada para moderação.');},
-    sendChat(id){const c=get(),text=val('dm');if(!c.dmEnabled||!text||!c.connections.includes(id)||c.blocked.includes(id)){toast('Ative mensagens e escreva para uma conexão aceita.');return;}c.messages[id]||=[];c.messages[id].push({author:'Você',text,time:'Agora'});finish('Mensagem registrada localmente.');},
+    reportChat(id){const c=get();if(!c.connections.includes(id)||c.blocked.includes(id))return toast('Conversa indisponível.');const report=chatReport(c,id);if(report?.flag)return toast('Esta denúncia já está em revisão.');if(report){report.flag=true;report.moderation='Em revisão';report.body=makeChatReport(c,id,report.id).body;}else c.chatReports.push(makeChatReport(c,id,nextId(c.chatReports)));finish('Conversa sinalizada para moderação.');},
+    sendChat(id){const c=get(),text=val('dm');if(chatReport(c,id)?.moderation==='Ocultada')return toast('Conversa ocultada pela moderação.');if(!c.dmEnabled||!text||!c.connections.includes(id)||c.blocked.includes(id)){toast('Ative mensagens e escreva para uma conexão aceita.');return;}c.messages[id]||=[];c.messages[id].push({author:'Você',text,time:'Agora'});finish('Mensagem registrada localmente.');},
     eventFilter(value){get().eventFilter=value;finish();},
     rsvp(id){const c=get(),e=c.events.find(e=>String(e.id)===String(id));if(!e||e.status==='Cancelado'||e.group&&!['SQL A','Todos'].includes(e.group))return;if(!e.joined&&Number(e.attendees)>=Number(e.capacity)){toast('Este encontro está lotado.');return;}e.joined=!e.joined;e.attendees=Math.max(0,(Number(e.attendees)||0)+(e.joined?1:-1));if(e.joined)note(state,'Inscrição confirmada: '+e.title,'events');finish(e.joined?'Presença confirmada.':'Inscrição cancelada.');},
     eventDetails(id){const c=get();const e=c.events.find(item=>String(item.id)===String(id)&&item.status!=='Cancelado');if(e){c.selectedEvent=c.selectedEvent===String(id)?'':String(id);finish();}},
@@ -346,7 +377,7 @@
     resourceSave(id){const c=get();finish(toggle(c.resourceSaved,id)?'Recurso salvo.':'Recurso removido.');},
     resourceDownload(id){const a=assetList.find(a=>a.id===id);if(!a)return;downloadText(a.id+'-forge-learn.txt',a.title+'\n\n'+a.text,'text/plain;charset=utf-8');toast('Recurso baixado.');},
     noticeFilter(){get().noticeFilter=val('nf')||'Caixa de entrada';finish();},
-    savePreferences(){const c=get();for(const key of Object.keys(c.preferences))if(byId('pref-'+key))c.preferences[key]=Boolean(byId('pref-'+key).checked);finish('Preferências de avisos locais salvas.');},
+    savePreferences(){const c=get();for(const key of Object.keys(c.preferences))if(byId('pref-'+key))c.preferences[key]=Boolean(byId('pref-'+key).checked);c.preferencesOpen=true;finish('Preferências de avisos locais salvas.');},
     archiveNotification(id){const n=get().notifications.find(n=>n.id===id);if(n){n.archived=!n.archived;n.read=true;finish(n.archived?'Aviso arquivado.':'Aviso restaurado.');}},
     readNotification(id){const n=get().notifications.find(n=>n.id===id);if(n){n.read=true;finish();}},
     allRead(){get().notifications.forEach(n=>n.read=true);finish('Notificações marcadas como lidas.');},

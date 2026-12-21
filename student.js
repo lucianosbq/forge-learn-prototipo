@@ -64,7 +64,7 @@
     const ids={1:'sql',2:'python',3:'ai'};
     for(const entry of records) {
       let course=result.find(c=>norm(c.name)===norm(entry.originalTitle||entry.title));
-      if(!course&&entry.existing&&ids[entry.id]) course=result.find(c=>c.id===ids[entry.id]);
+      if(!course&&entry.existing) course=result.find(c=>c.id===(entry.catalogId||ids[entry.id]));
       const previouslyEnrolled=(state.student?.enrolled||[]).includes('admin-'+entry.id);
       const published=(entry.lessons||[]).filter(l=>/publicad[ao]|disponível|disponivel/i.test(l.status));
       if(!course&&!entry.existing&&published.length&&(previouslyEnrolled||/abert|publicad|disponivel|disponível|ativ|liberad/i.test(entry.status))) {
@@ -124,8 +124,11 @@
     return '<div class="lesson-heading-cover">'+lessonCover(c,index)+'<div><small>Material de estudo</small><strong>'+esc(c.lessons[index][0])+'</strong><p>Leia, pratique e discuta o resultado.</p></div></div>';
   }
   function topicQuestions(c,lessonIndex) {
-    const title=c.lessons[lessonIndex][1];
-    return (state.questions||[]).filter(q=>q.group==='SQL A'&&q.moderation!=='Ocultada'&&((q.courseId===c.id&&q.lessonIndex===lessonIndex)||(!q.courseId&&q.lesson===title)));
+    return (state.questions||[]).filter(q=>{
+      if(q.group!=='SQL A'||q.moderation==='Ocultada')return false;
+      const link=window.studentActions?.resolveLesson?.(q.lesson,q.courseId,q.lessonIndex);
+      return link?.courseId===c.id&&link.lessonIndex===lessonIndex;
+    });
   }
   function materialsFor(c,id) {return materials.filter(m=>m.id==='guide'||c.id==='sql').filter(m=>id===undefined||m.id===id);}
   function contextual(c,i) {
@@ -139,11 +142,24 @@
     const x=s.student;
     const defaults={activeCourse:x.course||'sql',course:'sql',lesson:10,visited:{sql:10},completed:{},enrolled:['sql'],notes:[],projects:[],answers:{},attempts:0,chat:[],profile:{name:'Marina Costa',bio:'Analista de dados em formação',goal:'Conferir indicadores com confiança',availability:'Noites e fins de semana',publicProfile:true,notifications:true,digest:true},filter:'Todos',search:'',term:'',noteDraft:'',portfolioFilter:'Todos',streak:0,activities:[],resources:[],mastered:{},attemptHistory:[],noteDrafts:{},enrollmentFilter:'Todos'};
     for (const [key,value] of Object.entries(defaults)) if(x[key]===undefined) x[key]=value;
+    window.Community?.init?.(s);
+    if(s.community){x.profile.publicProfile=s.community.directoryVisible;x.profile.notifications=s.community.preferences.Perguntas;x.profile.digest=s.community.preferences.Resumo;}
     // Migração: preservar a aprovação e as conclusões nas sessões da versão anterior.
     practiceQuestions.forEach((q,i)=>{if(x.answers[i]===q.correct||x.completed['sql:10'])x.mastered[i]=true;});
     return x;
   }
   const byId = id => courses.find(c=>c.id===id)||courses[0];
+  function resolveLesson(title,courseId,index) {
+    syncCatalog();
+    const normalize=value=>String(value||'').trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+    const needle=normalize(title);
+    if(!needle)return null;
+    const match=(c,i)=>normalize(c.lessons[i]?.[1])===needle||normalize(baseCourses.find(item=>item.id===c.id)?.lessons[i]?.[1])===needle;
+    const preferred=courses.find(c=>c.id===courseId);
+    if(preferred&&Number.isInteger(index)&&preferred.lessons[index]&&match(preferred,index))return {courseId:preferred.id,lessonIndex:index};
+    const matches=courses.flatMap(c=>c.lessons.flatMap((_,i)=>match(c,i)?[{courseId:c.id,lessonIndex:i}]:[]));
+    return matches.length===1?matches[0]:null;
+  }
   const current = x => byId(x.course);
   const isAccessible=c=>!c.access||/abert|publicad|disponivel|disponível|ativ|liberad/i.test(c.access);
   const completed = (x,c) => c.lessons.filter((_,i)=>x.completed[c.id+':'+i]).length;
@@ -171,6 +187,7 @@
   }
   // Public entry points with validated internal course/lesson identifiers.
   window.studentActions={
+    resolveLesson,
     course(id){const x=student();x.course=byId(id).id;x.lesson=x.visited[x.course]??0;save();navigate('course');},
     open(id,index){changeCourse(id,index);},
     enroll(id){changeCourse(id);toast('Curso aberto. Sua última aula ficará disponível em Meu aprendizado.');},
@@ -190,7 +207,7 @@
     certificate(id){const x=student(),c=byId(id);if(completed(x,c)!==c.lessons.length){toast('Conclua todas as aulas para gerar o modelo.');return;}const filename='forge-learn-certificado-demo-'+c.id+'.txt';const title='FORGE LEARN · CERTIFICADO DEMONSTRATIVO\n'+x.profile.name+' concluiu a trilha simulada '+c.name+'.\nCódigo local: DEMO-'+c.id.toUpperCase()+'-'+c.lessons.length+'\nEste arquivo ilustra a experiência de emissão.';const a=document.createElement('a');const u=URL.createObjectURL(new Blob([title],{type:'text/plain;charset=utf-8'}));a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Modelo demonstrativo gerado.');},
     ask(preset){const q=preset||document.getElementById('ask-input')?.value.trim();if(!q){toast('Digite uma pergunta para continuar.');return;}const x=student(),c=current(x),lesson=c.lessons[x.lesson],qLower=q.toLowerCase();let reply='Nesta atividade, procure a granularidade de cada tabela e a chave que identifica a venda. Comece com a explicação da aula e valide dois casos diferentes.';if(c.id!=='sql'||x.lesson!==10)reply=lesson[2]+' Exemplo de referência: '+lesson[3];else if(qLower.includes('resum'))reply='A junção pode multiplicar registros quando um pedido possui mais de um item. Compare a granularidade, conte as linhas e valide o total pela chave do pedido.';else if(qLower.includes('exempl'))reply='Um pedido de R$ 120 tem dois itens e outro de R$ 80 tem um. A soma após o JOIN chega a R$ 320, mas a venda correta é R$ 200.';else if(qLower.includes('test'))reply='1. Qual o total se os dois pedidos custam R$ 120? 2. Por que DISTINCT valor falha? 3. Qual coluna identifica cada pedido? Experimente no laboratório.';x.chat.push({q,reply,topic:lesson[1]});save();refresh();},
     clearAsk(){student().chat=[];save();refresh();toast('Conversa local limpa.');},
-    profile(){const x=student(),form=document.getElementById('student-profile');if(!form||!form.reportValidity())return;const data=new FormData(form);x.profile={name:String(data.get('name')).trim(),bio:String(data.get('bio')).trim(),goal:String(data.get('goal')).trim(),availability:String(data.get('availability')).trim(),publicProfile:data.has('publicProfile'),notifications:data.has('notifications'),digest:data.has('digest')};save();refresh();toast('Preferências guardadas neste navegador.');}
+    profile(){const x=student(),form=document.getElementById('student-profile');if(!form||!form.reportValidity())return;const data=new FormData(form),name=String(data.get('name')||'').trim();if(!name){toast('Informe um nome de exibição válido.');form.elements.namedItem('name')?.focus();return;}x.profile={name,bio:String(data.get('bio')).trim(),goal:String(data.get('goal')).trim(),availability:String(data.get('availability')).trim(),publicProfile:data.has('publicProfile'),notifications:data.has('notifications'),digest:data.has('digest')};window.Community?.setLearningPreferences?.(x.profile);save();refresh();toast('Preferências guardadas neste navegador.');}
   };
 
   window.studentActions.searchContent=function(query){
@@ -208,7 +225,7 @@
   };
   register('student-home','Meu aprendizado',s=>{
     const x=student(s),c=byId(x.activeCourse),i=x.visited[c.id]??x.lesson,lesson=c.lessons[i]||c.lessons[0],count=x.enrolled.reduce((total,id)=>total+completed(x,byId(id)),0);
-    return '<div class="student-welcome hero"><div><span class="eyebrow">Seu espaço de aprendizagem</span><h1>Olá, '+esc(x.profile.name.split(' ')[0])+'!</h1><p>Construa conhecimento, aplique na prática e aprenda com quem compartilha o mesmo caminho.</p><div class="row">'+call('Retomar estudo','open',[c.id,i],'primary')+go('catalog','Explorar cursos')+'</div></div><div class="student-hero-visual"><div class="student-orbit"></div><div class="student-hero-symbol">SQL<div>dados conectados</div></div></div></div>'+
+    return '<div class="student-welcome hero"><div><span class="eyebrow">Seu espaço de aprendizagem</span><h1>Olá, '+esc(x.profile.name.split(' ')[0])+'!</h1><p>Construa conhecimento, aplique na prática e aprenda com quem compartilha o mesmo caminho.</p><div class="row">'+call('Retomar estudo','open',[c.id,i],'primary')+go('catalog','Explorar cursos')+'</div></div><div class="student-hero-visual"><div class="student-orbit"></div><div class="student-hero-symbol">'+esc(c.tag)+'<div>dados conectados</div></div></div></div>'+
       '<div class="grid student-metrics">'+metric(x.enrolled.length,'Cursos em aprendizado')+metric(count,'Aulas concluídas')+metric(masteryCount(x)+' de 2','Desafios resolvidos')+metric(x.projects.length,'Projetos no portfólio')+'</div>'+
       '<div class="grid student-two"><section class="card stack"><span class="eyebrow">Próxima atividade</span><h2>'+esc(lesson[1])+'</h2><p>'+esc(c.name)+' · Aula '+(i+1)+' de '+c.lessons.length+'</p>'+bar(progress(x,c),c.name)+'<small>'+completed(x,c)+' aulas concluídas · A última visita está registrada.</small>'+call('Continuar aula','open',[c.id,i],'primary')+'</section><section class="card stack"><h2>Aprender em comunidade</h2><p>Revise uma solução, participe de uma conversa e volte à prática com uma nova perspectiva.</p>'+go('questions','Abrir minhas dúvidas')+go('connections','Conhecer colegas')+go('events','Ver próximos encontros')+'</section></div>'+
       '<section class="card"><div class="row"><h2>Seus cursos</h2>'+go('catalog','Ver catálogo')+'</div><div class="grid student-courses">'+x.enrolled.map(id=>courseCard(x,byId(id))).join('')+'</div></section>'+

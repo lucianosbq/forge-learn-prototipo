@@ -27,3 +27,12 @@
 .lesson-heading-cover p{margin:2px 0}
 .credibility p.muted{margin-top:16px}
 @media(max-width:420px){.lesson-tile{grid-template-columns:85px minmax(0,1fr);gap:8px}.lesson-tile button{grid-column:2;justify-self:start;min-height:36px}.lesson-heading-cover{grid-template-columns:minmax(84px,120px) minmax(0,1fr)}}
+
+.hero .card,.hero .badge{color:var(--ink)}.hero .card .muted,.hero .card small{color:var(--muted)}
+.public-nav button:not(.primary):hover,.public-footer button:hover{background:#21465e;color:#fff}
+.topbar .search{display:flex;align-items:center;gap:6px;min-width:0}.topbar .search input{min-width:0;flex:1}.topbar .search button{flex-shrink:0;padding-inline:10px}.drawer-close{display:none}
+@media(max-width:760px){.drawer-close{display:block;background:#173649;color:#fff;border-color:#597184}.drawer-close:hover{background:#21465e;color:#fff}}
+
+:root{--control-border:#75899a;--blue:#246b9c}:root[data-theme=dark]{--control-border:#738d9e;--blue:#8ccbf5}
+input:not([type=checkbox]):not([type=radio]),textarea,select{border-color:var(--control-border)}
+.route-title{margin-bottom:20px}
