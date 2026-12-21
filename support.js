@@ -28,10 +28,16 @@ function initializeSupport(){
     panel.style.left=clamp(preferred,12,document.documentElement.clientWidth-w-12)+'px';
     panel.style.top=clamp(r.bottom-h,12,document.documentElement.clientHeight-h-12)+'px';
   }
+  function updateContext(){
+    const context=panel.querySelector('.support-context');if(!context||!window.studentActions)return;
+    const info=studentActions.askContext();context.textContent=info.course+' · '+info.lesson;
+  }
+  window.updateSupportContext=updateContext;
   function renderChat(){
+    updateContext();
     const chat=panel.querySelector('.support-chat');if(!chat)return;
     const history=state.student?.chat||[];
-    chat.innerHTML=history.length?history.map(item=>`<article><p class="mine"><strong>Você</strong>${esc(item.q)}</p><p class="reply"><strong>Forge Ask</strong>${esc(item.reply)}</p></article>`).join(''):'<p class="muted">Faça uma pergunta sobre a aula que está estudando.</p>';
+    chat.innerHTML=history.length?history.map(item=>`<article><p class="mine"><strong>Você</strong>${esc(item.q)}</p><p class="reply"><strong>Forge Ask</strong>${esc(item.reply)}<small class="muted" style="display:block;margin-top:6px">${esc(item.topic)}</small></p></article>`).join(''):'<p class="muted">Faça uma pergunta sobre a aula que está estudando.</p>';
     chat.scrollTop=chat.scrollHeight;
   }
   function closePanel(){
@@ -41,7 +47,7 @@ function initializeSupport(){
     if(active===mode){closePanel();return}
     active=mode;const isAsk=mode==='ask';
     askButton.setAttribute('aria-expanded',String(isAsk));whatsButton.setAttribute('aria-expanded',String(!isAsk));
-    panel.innerHTML=`<div class="support-header"><h2 id="support-title">${isAsk?'Forge Ask':'Perguntas pelo WhatsApp'}</h2><button type="button" aria-label="Fechar janela de suporte">✕</button></div><div class="support-body">${isAsk?`<p class="muted">Assistente de demonstração. As respostas usam exemplos da aula atual.</p><div class="support-chat" role="log" aria-live="polite"></div><form id="support-ask-form"><label for="support-question">Sua pergunta</label><textarea id="support-question" required maxlength="500" placeholder="O que você gostaria de entender?"></textarea><div class="support-actions"><button type="submit" class="btn primary">Enviar pergunta</button><button type="button" id="support-full-ask">Abrir Forge Ask completo</button></div></form>`:`<p>Escreva sua pergunta e abra o WhatsApp para escolher a conversa de destino. Nenhuma mensagem é enviada automaticamente.</p><form id="support-whatsapp-form"><label for="support-question">Sua pergunta</label><textarea id="support-question" required maxlength="500" placeholder="Como podemos ajudar?"></textarea><button type="submit" class="btn primary">Continuar no WhatsApp</button></form>`}</div>`;
+    panel.innerHTML=`<div class="support-header"><h2 id="support-title">${isAsk?'Forge Ask':'Perguntas pelo WhatsApp'}</h2><button type="button" aria-label="Fechar janela de suporte">✕</button></div><div class="support-body">${isAsk?`<p class="muted">Assistente de demonstração. As respostas usam exemplos da aula atual.</p><p class="support-context" aria-live="polite"></p><div class="support-chat" role="log" aria-live="polite"></div><form id="support-ask-form"><label for="support-question">Sua pergunta</label><textarea id="support-question" required maxlength="500" placeholder="O que você gostaria de entender?"></textarea><div class="support-actions"><button type="submit" class="btn primary">Enviar pergunta</button><button type="button" id="support-full-ask">Abrir Forge Ask completo</button></div></form>`:`<p>Escreva sua pergunta e abra o WhatsApp para escolher a conversa de destino. Nenhuma mensagem é enviada automaticamente.</p><form id="support-whatsapp-form"><label for="support-question">Sua pergunta</label><textarea id="support-question" required maxlength="500" placeholder="Como podemos ajudar?"></textarea><button type="submit" class="btn primary">Continuar no WhatsApp</button></form>`}</div>`;
     panel.hidden=false;panel.querySelector('.support-header button').addEventListener('click',closePanel);
     const question=panel.querySelector('#support-question');
     if(isAsk){

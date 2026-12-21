@@ -188,6 +188,7 @@
   // Public entry points with validated internal course/lesson identifiers.
   window.studentActions={
     resolveLesson,
+    askContext(){const x=student(),c=current(x);return {course:c.name,lesson:c.lessons[x.lesson][1]};},
     canOpenLesson(id,index){syncCatalog();const c=courses.find(item=>item.id===id);return Boolean(c&&c.lessons[index]&&isAccessible(c));},
     course(id){const x=student();x.course=byId(id).id;x.lesson=x.visited[x.course]??0;save();navigate('course');},
     open(id,index){changeCourse(id,index);},

@@ -66,3 +66,5 @@ main button.btn,main .action-cluster button{min-height:44px;line-height:1.35} .c
 body:has(.support-dock) #toast{right:112px;bottom:20px}.appfooter{padding-bottom:38px}body:has(.sidebar.open) #support-root{visibility:hidden}
 @media(max-width:760px){.support-dock{width:66px;right:9px;bottom:12px;gap:8px}.support-launch{width:66px}.ask-orb{width:54px;height:54px}.whatsapp-orb{width:45px;height:45px}.whatsapp-orb svg{width:24px;height:24px}.support-caption{font-size:9px}.support-drag{min-height:23px;height:23px}.support-panel{left:12px!important;right:12px!important;top:auto!important;bottom:12px!important;width:auto;max-height:calc(100dvh - 24px)}body:has(.support-dock) #toast{right:12px;bottom:180px;max-width:calc(100vw - 24px)}.appfooter{padding-bottom:82px}}
 @media(prefers-reduced-motion:reduce){.ask-core,.ask-path{animation:none}.support-launch:hover .ask-orb,.support-launch:hover .whatsapp-orb{transform:none}}
+
+.support-context{font-size:12px!important;font-weight:600;color:var(--ink);background:var(--soft);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
