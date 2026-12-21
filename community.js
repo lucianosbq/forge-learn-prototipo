@@ -153,7 +153,7 @@
   }
   function spaces(s) {
     const c=ensure(s);
-    return heading('COMUNIDADE','Espaços','Encontre as conversas relacionadas à sua trilha, seus projetos e sua carreira.')+
+    return heading('COMUNIDADE','Espaços','Encontre as conversas relacionadas à sua trilha, seus projetos e sua carreira.')+card('<div class="row between"><div><h3>Precisa de ajuda?</h3><p class="muted">Seu atendimento individual fica separado dos espaços públicos.</p></div>'+go('support-chat','Abrir suporte privado')+'</div>')+
       cols(...groups.map(g=>card(
         '<div class="cf-card-main"><div class="row"><span class="cf-feature-icon" aria-hidden="true">'+lineIcon(g.icon)+'</span><span class="eyebrow">'+safe(g.category)+'</span></div><h2>'+safe(g.name)+'</h2><p>'+safe(g.description)+'</p></div>'+
         '<div class="cf-card-meta">'+row(tag(g.id==='sql'?'Acesso por matrícula':'Espaço aberto'),tag(c.joined.includes(g.id)?'Participando':'Não inscrito'))+'<p class="muted">'+g.count+' participantes fictícios</p></div>'+
@@ -417,7 +417,7 @@
   register('questions','Perguntas e respostas',questions);
   register('members','Membros',members);
   register('connections','Conexões e revisão em dupla',connections);
-  register('messages','Mensagens',messages);
+  register('messages','Mensagens',s=>card('<div class="row between"><div><h3>Suporte ao aluno</h3><p class="muted">Converse com a equipe em um histórico individual.</p></div>'+go('support-chat','Abrir suporte privado')+'</div>')+messages(s));
   register('events','Eventos e agenda',events);
   register('challenges','Desafios',challenges);
   register('leaderboard','Reconhecimento',leaderboard);
