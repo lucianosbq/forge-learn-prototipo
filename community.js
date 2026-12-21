@@ -95,8 +95,8 @@
   const textfield = (id,label,value='',placeholder='')=>'<label class="field" for="'+id+'">'+label+'<input id="'+id+'" maxlength="140" value="'+safe(value)+'" placeholder="'+safe(placeholder)+'"></label>';
   const select = (id,label,options,value)=>'<label class="field" for="'+id+'">'+label+'<select id="'+id+'">'+options.map(o=>'<option value="'+safe(o.id??o)+'"'+(same(o.id??o,value)?' selected':'')+'>'+safe(o.name??o)+'</option>').join('')+'</select></label>';
   const tag = text=>'<span class="badge">'+safe(text)+'</span>';
-  const card = content=>'<article class="card">'+content+'</article>';
-  const cols = (...content)=>'<div class="grid '+(content.length>2?'three':'two')+'">'+content.join('')+'</div>';
+  const card = (content,variant='')=>'<article class="card '+variant+'">'+content+'</article>';
+  const cols = (...content)=>'<div class="grid cf-card-grid '+(content.length>2?'three':'two')+'">'+content.join('')+'</div>';
   const row = (...content)=>'<div class="row">'+content.join(' ')+'</div>';
   const empty = message=>card('<p class="muted" role="status">'+safe(message)+'</p>');
   const heading = (label,title,description) => '<section class="hero"><div><div class="eyebrow">'+safe(label)+'</div><h1>'+safe(title)+'</h1><p>'+safe(description)+'</p></div></section>';
@@ -154,7 +154,10 @@
   function spaces(s) {
     const c=ensure(s);
     return heading('COMUNIDADE','Espaços','Encontre as conversas relacionadas à sua trilha, seus projetos e sua carreira.')+
-      cols(...groups.map(g=>card('<div class="row"><span class="cf-feature-icon" aria-hidden="true">'+lineIcon(g.icon)+'</span><span class="eyebrow">'+safe(g.category)+'</span></div><h2>'+safe(g.name)+'</h2><p>'+safe(g.description)+'</p>'+row(tag(g.id==='sql'?'Acesso por matrícula':'Espaço aberto'),tag(c.joined.includes(g.id)?'Participando':'Não inscrito'))+'<p class="muted">'+g.count+' participantes fictícios</p>'+row(g.id==='sql'?b('Abrir turma','spaceOpen',param(g.id)):b(c.joined.includes(g.id)?'Sair do espaço':'Participar','joinSpace',param(g.id),c.joined.includes(g.id)?'':'primary'),g.id==='sql'?'':b('Abrir espaço','spaceOpen',param(g.id))))));
+      cols(...groups.map(g=>card(
+        '<div class="cf-card-main"><div class="row"><span class="cf-feature-icon" aria-hidden="true">'+lineIcon(g.icon)+'</span><span class="eyebrow">'+safe(g.category)+'</span></div><h2>'+safe(g.name)+'</h2><p>'+safe(g.description)+'</p></div>'+
+        '<div class="cf-card-meta">'+row(tag(g.id==='sql'?'Acesso por matrícula':'Espaço aberto'),tag(c.joined.includes(g.id)?'Participando':'Não inscrito'))+'<p class="muted">'+g.count+' participantes fictícios</p></div>'+
+        '<div class="cf-card-footer">'+row(g.id==='sql'?b('Abrir turma','spaceOpen',param(g.id)):b(c.joined.includes(g.id)?'Sair do espaço':'Participar','joinSpace',param(g.id),c.joined.includes(g.id)?'':'primary'),g.id==='sql'?'':b('Abrir espaço','spaceOpen',param(g.id)))+'</div>','cf-uniform-card cf-space-card')));
   }
   function questionCard(q,c) {
     const following=c.following.includes(q.id), liked=c.helpful.includes(q.id);
@@ -225,17 +228,19 @@
     const c=ensure(s), list=c.events.filter(e=>e.status!=='Cancelado'&&(!e.group||['SQL A','Todos'].includes(e.group))&&(c.eventFilter!=='Confirmados'||e.joined));
     return heading('ENCONTROS','Agenda da comunidade','Plantões, encontros de estudo e apresentações de projetos. Horários de Brasília.')+
       card(row(b('Todos os eventos','eventFilter',param('Todos'),c.eventFilter==='Todos'?'primary':''),b('Minhas inscrições','eventFilter',param('Confirmados'),c.eventFilter==='Confirmados'?'primary':'')))+
-      (list.length?cols(...list.map(e=>card('<div class="eyebrow">'+safe(eventDate(e))+' · '+safe(e.hour)+'</div><h2>'+safe(e.title)+'</h2><p>'+safe(e.description)+'</p><p class="muted">'+safe(e.host)+' · '+safe(e.space)+'</p>'+
-      '<progress aria-label="Vagas preenchidas" value="'+Math.max(0,Math.min(Number(e.capacity)||0,Number(e.attendees)||0))+'" max="'+Math.max(1,Number(e.capacity)||0)+'"></progress><p class="muted">'+safe(e.attendees)+' de '+safe(e.capacity)+' vagas preenchidas</p>'+
-      row(b(e.joined?'Cancelar inscrição':Number(e.attendees)>=Number(e.capacity)?'Ver disponibilidade':'Confirmar presença','rsvp',param(e.id),e.joined?'':'primary'),b(c.selectedEvent===String(e.id)?'Ocultar detalhes':'Detalhes do encontro','eventDetails',param(e.id)),e.joined?b('Baixar convite .ics','eventCalendar',param(e.id)):'')+
-      (c.selectedEvent===String(e.id)?'<div class="cf-answer"><h3>Sobre este encontro</h3><p>'+safe(e.description)+'</p><p>Organizado por '+safe(e.host)+' · '+safe(e.day)+' às '+safe(e.hour)+' (Brasília).</p><p class="muted">Sala demonstrativa. Nenhuma transmissão, convite por e-mail ou videoconferência conectada.</p></div>':'')))):empty('Não há eventos nesta seleção.'));
+      (list.length?cols(...list.map(e=>card(
+        '<div class="cf-card-main"><div class="eyebrow">'+safe(eventDate(e))+' · '+safe(e.hour)+'</div><h2>'+safe(e.title)+'</h2><p>'+safe(e.description)+'</p></div>'+
+        '<div class="cf-card-meta"><p class="muted">'+safe(e.host)+' · '+safe(e.space)+'</p><progress aria-label="Vagas preenchidas" value="'+Math.max(0,Math.min(Number(e.capacity)||0,Number(e.attendees)||0))+'" max="'+Math.max(1,Number(e.capacity)||0)+'"></progress><p class="muted">'+safe(e.attendees)+' de '+safe(e.capacity)+' vagas preenchidas</p></div>'+
+        (c.selectedEvent===String(e.id)?'<div class="cf-answer"><h3>Sobre este encontro</h3><p>'+safe(e.description)+'</p><p>Organizado por '+safe(e.host)+' · '+safe(e.day)+' às '+safe(e.hour)+' (Brasília).</p><p class="muted">Sala demonstrativa. Nenhuma transmissão, convite por e-mail ou videoconferência conectada.</p></div>':'')+
+        '<div class="cf-card-footer">'+row(b(e.joined?'Cancelar inscrição':Number(e.attendees)>=Number(e.capacity)?'Ver disponibilidade':'Confirmar presença','rsvp',param(e.id),e.joined?'':'primary'),b(c.selectedEvent===String(e.id)?'Ocultar detalhes':'Detalhes do encontro','eventDetails',param(e.id)),e.joined?b('Baixar convite .ics','eventCalendar',param(e.id)):'')+'</div>','cf-uniform-card cf-event-card'))):empty('Não há eventos nesta seleção.'));
   }
   function challenges(s) {
     const c=ensure(s);
     return heading('PRÁTICA','Desafios da comunidade','Aplique suas habilidades e ajude os colegas a aprender com casos de negócio.')+
-      cols(...c.challenges.map(ch=>card(row(tag(ch.level),tag(ch.reward+' pontos'))+'<h2>'+safe(ch.title)+'</h2><p>'+safe(ch.desc)+'</p>'+
-      (ch.done?'<div class="cf-answer"><strong>Entrega concluída</strong><p>'+safe(ch.answer)+'</p></div>':ch.joined?form(field('ca'+ch.id,'Descreva sua resposta','Explique como conferiu o resultado.',ch.answer)+btnSubmit('Registrar entrega'),inline('challengeDone',param(ch.id))):b('Participar do desafio','challengeJoin',param(ch.id),'primary'))+
-      row(go('lesson','Praticar'),go('community-feed','Conversar com a turma')))));
+      cols(...c.challenges.map(ch=>card(
+        '<div class="cf-card-main">'+row(tag(ch.level),tag(ch.reward+' pontos'))+'<h2>'+safe(ch.title)+'</h2><p>'+safe(ch.desc)+'</p>'+
+        (ch.done?'<div class="cf-answer"><strong>Entrega concluída</strong><p>'+safe(ch.answer)+'</p></div>':ch.joined?form(field('ca'+ch.id,'Descreva sua resposta','Explique como conferiu o resultado.',ch.answer)+btnSubmit('Registrar entrega'),inline('challengeDone',param(ch.id))):'')+'</div>'+
+        '<div class="cf-card-footer">'+(!ch.done&&!ch.joined?b('Participar do desafio','challengeJoin',param(ch.id),'primary'):'')+row(go('lesson','Praticar'),go('community-feed','Conversar com a turma'))+'</div>','cf-uniform-card cf-challenge-card')));
   }
   function leaderboard(s) {
     const c=ensure(s);
