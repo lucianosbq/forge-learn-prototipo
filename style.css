@@ -5,3 +5,11 @@
 @media(max-width:1000px){:root{--sidebar:215px}.grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.public-intro{gap:20px}.topbar{gap:8px}.topbar .role{max-width:125px}}
 @media(max-width:760px){.appframe{display:block}.sidebar{display:none;position:fixed;inset:0 auto 0 0;width:min(290px,86vw);max-height:none;z-index:11;box-shadow:5px 0 40px #0005}.sidebar.open{display:flex}.overlay.open{display:block;position:fixed;inset:0;background:#0007;z-index:10;border:0}.topbar{flex-wrap:wrap;min-height:64px}.topbar .mobile{display:inline-flex}.topbar .search{order:2;max-width:100%;flex-basis:100%}.topbar .role{margin-left:auto;max-width:150px}.content{padding:20px 14px}.grid.two,.grid.three,.two-col,.public-intro{grid-template-columns:1fr}.loop{grid-template-columns:repeat(2,minmax(0,1fr))}.loop button:last-child{grid-column:1/-1}.public-nav{padding:16px}.public-main{padding:24px 16px}.public-section{margin-top:40px}.public-nav .brand img{width:85px}.public-nav .brand b{font-size:15px}.topbar .desktop-only{display:none}th,td{padding:9px 8px}.appfooter{padding:14px}.model-grid{gap:4px;grid-template-columns:1fr 20px 1fr}.data-model{padding:18px}.model-cell{padding:8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Keep labels readable and reserve display type for values. */
+.content > :not(.breadcrumbs) + :not(.breadcrumbs){margin-top:16px}
+.card.metric{display:grid;align-content:start;gap:8px;font-size:14px;letter-spacing:0;line-height:1.4;min-height:112px}
+.card.metric > p,.card.metric > small{display:block;font-size:13px;line-height:1.5;font-weight:500;margin:0}
+.card.metric > strong{display:block;line-height:1.15;font-size:clamp(22px,2.4vw,32px);letter-spacing:-.04em}
+.content .grid:has(> .card.metric){grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:stretch}
+.student-metrics .card.metric{min-height:105px}
+.topbar{justify-content:flex-end}.topbar .search{margin-right:auto}
