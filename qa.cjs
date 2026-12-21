@@ -13,8 +13,8 @@ const sandbox = {
   console, assert, Date, setQuizAnswer:value=>{quizChoice={value:String(value)}}, setInput:(id,value)=>{node(id).value=value}, setTimeout:()=>1, clearTimeout(){}, confirm:()=>true,
   localStorage:{getItem:k=>storage.get(k) || null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   document:{createElement:()=>({}), head:{appendChild(){},append(){}}, documentElement:{dataset:{}}, getElementById:node, querySelector:selector=>selector.includes("quiz-")?quizChoice:null, addEventListener(){}, activeElement:null},
-  location:{hash:'',pathname:'/',replace(){}}, history:{pushState(){}},
-  URL, Blob, FormData:class { constructor(data){this.data=data||{}} get(key){return this.data[key]} entries(){return Object.entries(this.data)[Symbol.iterator]()} [Symbol.iterator](){return this.entries()} }, scrollTo(){}, addEventListener(){}, navigator:{}
+  location:{hash:'',search:'',pathname:'/',replace(){}}, history:{pushState(){}},
+  URL, URLSearchParams, Blob, FormData:class { constructor(data){this.data=data||{}} get(key){return this.data[key]} entries(){return Object.entries(this.data)[Symbol.iterator]()} [Symbol.iterator](){return this.entries()} }, scrollTo(){}, addEventListener(){}, navigator:{}
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
@@ -88,3 +88,18 @@ vm.runInContext(`
   save();
   console.log('Core loop integrado: prática, pergunta única, resposta, confirmação, retorno exato, revisão, projeto e busca.');
 `,sandbox);
+
+const qaStore = new Map();
+const isolated = {
+ ...sandbox, window:null,
+ location:{hash:'',search:'?qa=1',pathname:'/',replace(){}},
+ sessionStorage:{getItem:k=>qaStore.get(k)||null,setItem:(k,v)=>qaStore.set(k,v),removeItem:k=>qaStore.delete(k)}
+};
+isolated.window=isolated;
+vm.createContext(isolated);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'app.js'),'utf8'),isolated,{filename:'app.js'});
+const original = storage.get('forge-learn-prototipo-v2');
+vm.runInContext("state.activity.push({event:'qa_isolated'});save()",isolated);
+assert.equal(storage.get('forge-learn-prototipo-v2'),original);
+assert(qaStore.get('forge-learn-prototipo-v2').includes('qa_isolated'));
+console.log('Dados da homologação isolados na sessão desta aba.');
