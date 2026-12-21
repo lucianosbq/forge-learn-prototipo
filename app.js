@@ -99,6 +99,18 @@ function resetPrototype(){if(!confirm('Reiniciar todas as atividades fictícias 
 const logo=()=>'<span class="brand"><img src="assets/lakeforge-v4.svg" alt="LakeForge"><b>Forge Learn</b></span>';
 function loop(){const entries=[['lesson','Retomar','lesson_view'],['practice','Praticar','practice_complete'],['questions','Receber feedback','question_resolve'],['connections','Colaborar','peer_review'],['student-home','Voltar e avançar','return_to_lesson']];return '<section class="card" aria-label="Core loop da aprendizagem"><div class="row between"><h2 style="margin:0">Seu ciclo de aprendizagem</h2>'+go('progress','Ver evolução','link')+'</div><div class="loop">'+entries.map(([id,label,event],i)=>'<button data-done="'+state.activity.some(x=>x.event===event||(event==='question_resolve'&&x.event==='feedback_view'))+'" onclick="navigate('+esc(js(id))+')"><strong>'+esc(label)+'</strong><span>'+['Abra a aula','Teste sua ideia','Resolva dúvidas','Troque soluções','Siga no seu ritmo'][i]+'</span></button>').join('')+'</div></section>'}
 function enhanceControls(){
+  const parents=new Set([...(document.querySelectorAll?.('main button')||[])].map(button=>button.parentElement));
+  for(const parent of parents){
+    if(!parent||['flex','inline-flex','grid','inline-grid'].includes(getComputedStyle(parent).display))continue;
+    for(const first of [...parent.children]){
+      if(first.tagName!=='BUTTON'||first.parentElement!==parent)continue;
+      const adjacent=[first];let sibling=first.nextSibling;
+      while(sibling){if(sibling.nodeType===3&&!sibling.textContent.trim()){sibling=sibling.nextSibling;continue}if(sibling.nodeName!=='BUTTON')break;adjacent.push(sibling);sibling=sibling.nextSibling}
+      if(adjacent.length<2)continue;
+      const cluster=document.createElement('div');cluster.className='action-cluster';parent.insertBefore(cluster,first);
+      for(const button of adjacent)cluster.appendChild(button);
+    }
+  }
   const buttons=[...(document.querySelectorAll?.('main button')||[])];
   const totals=new Map();
   for(const button of buttons){const label=button.textContent.trim();totals.set(label,(totals.get(label)||0)+1)}
