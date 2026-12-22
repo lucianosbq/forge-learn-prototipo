@@ -18,7 +18,7 @@ const sandbox = {
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
-for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js','plans.js']) {
+for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js','plans.js','login.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),sandbox,{filename:file});
 }
 vm.runInContext(`
