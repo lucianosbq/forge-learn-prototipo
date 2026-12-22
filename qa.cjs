@@ -134,3 +134,5 @@ vm.runInContext(`
  state.sidebarCollapsed=true;refresh();assert(document.getElementById('app').innerHTML.includes('sidebar-collapsed'));
  console.log('XP idempotente, atividade administrativa excluída, ranking e menu retrátil verificados.');
 `,sandbox);
+
+vm.runInContext(`const previewRows=enrollmentPreviewRecords();assert.equal(previewRows.length,200);assert.equal(new Set(previewRows.map(r=>r.id)).size,200);assert.equal(new Set(previewRows.map(r=>r.name)).size,200);console.log('Prévia de matrículas: 200 nomes e IDs ilustrativos únicos.');`,sandbox);

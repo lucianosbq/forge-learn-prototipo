@@ -174,3 +174,12 @@ main .row>label+button{margin-top:0}
   .topbar .search{gap:10px}
   .support-panel button,.support-panel .btn{min-height:44px}
 }
+
+.enrollment-preview-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin-top:8px}
+.enrollment-preview-controls button{min-height:36px;padding:6px 12px;border-radius:8px;font-size:12px;border:1px solid #7895ae;color:#102b40;background:#fff}
+.enrollment-preview-controls button[aria-pressed="true"]{background:#173c59;border-color:#173c59;color:#fff}
+.enrollment-notice{z-index:20;width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);bottom:max(24px,env(safe-area-inset-bottom));pointer-events:none}
+.enrollment-notice.visible{pointer-events:auto}
+.enrollment-copy{overflow-wrap:anywhere}
+.enrollment-copy small{display:block;font-weight:500}
+@media(max-width:480px){.enrollment-notice{bottom:18px;width:calc(100vw - 28px);grid-template-columns:42px minmax(0,1fr) 24px}.enrollment-avatar{width:42px;height:42px}}
