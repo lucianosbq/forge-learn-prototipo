@@ -220,3 +220,8 @@ main .row>label+button{margin-top:0}
 @media(prefers-reduced-motion:reduce){
   .enrollment-notice.enrollment-preview{transition:transform .42s ease,opacity .4s!important}
 }
+
+.public-topstrip-avatars>i{font-style:normal;background-repeat:no-repeat}
+.public-topstrip-count{white-space:normal}
+.curriculum-track-featured>.row .curriculum-track-status{background:#e8833a22;border:1px solid #e8833a;color:var(--ink)}
+@media(max-width:1100px){.public-topstrip-proof{white-space:normal}.public-topstrip-message{padding-left:12px}}

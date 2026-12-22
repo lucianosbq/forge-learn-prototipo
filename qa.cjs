@@ -18,7 +18,7 @@ const sandbox = {
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
-for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js','plans.js','login.js']) {
+for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js','plans.js','login.js','public-topstrip.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),sandbox,{filename:file});
 }
 vm.runInContext(`
@@ -136,3 +136,16 @@ vm.runInContext(`
 `,sandbox);
 
 vm.runInContext(`const previewRows=enrollmentPreviewRecords();assert.equal(previewRows.length,200);assert.equal(new Set(previewRows.map(r=>r.id)).size,200);assert.equal(new Set(previewRows.map(r=>r.name)).size,200);console.log('Prévia de matrículas: 200 nomes e IDs ilustrativos únicos.');`,sandbox);
+
+vm.runInContext(`
+ const testNow=Date.now(), first=ForgeTopstrip.current(testNow,()=>0.1);
+ assert.equal(first.portraits.length,3);
+ assert(first.expiresAt-testNow>=300000&&first.expiresAt-testNow<=1800000);
+ assert.deepEqual(ForgeTopstrip.current(testNow+1000,()=>0.9),first);
+ const rotated=ForgeTopstrip.current(first.expiresAt+1,()=>0.9);
+ assert.notEqual(rotated.tracks.length,first.tracks.length);
+ assert(rotated.portraits.every(id=>!first.portraits.includes(id)));
+ assert.equal(new Set(rotated.tracks).size,rotated.tracks.length);
+ assert(rotated.tracks.every(id=>id>=0&&id<ForgeCurriculum.trilhas.length));
+ console.log('Faixa pública: mesma seleção entre recargas, rotação após 5–30 min e destaque de percursos existentes verificados.');
+`,sandbox);
