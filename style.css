@@ -151,3 +151,26 @@ form:has(#student-note-input){display:grid;gap:12px}form:has(#student-note-input
 .student-courses .student-course-art{aspect-ratio:16/9!important;height:auto!important;max-height:231px}
 .student-course-head>.card{max-width:440px;width:100%}
 @media(max-width:480px){.student-courses .student-course{max-width:100%}.student-courses .student-course-art{max-height:none}}
+
+/* Shared spacing across action rows, forms, and lists at every breakpoint. */
+main .row,main .actions,main .tabs,main .action-cluster,main .inbox-actions,main .inbox-tabs,main .onboarding-step-actions,main .cf-card-actions,main .plan-actions,.support-actions{gap:12px!important}
+main .row>button,main .actions>button,main .action-cluster>button,main .tabs>button,main .inbox-actions>button,main .onboarding-step-actions>button{min-height:44px;max-width:100%;white-space:normal;flex-shrink:1}
+main :is(.row,.action-cluster,.actions,.tabs)+:is(.row,.action-cluster,.actions,.tabs),main form+:is(button,.action-cluster,.row,.actions),main :is(.row,.actions,.action-cluster)+form{margin-top:12px}
+main .stack>button+button,main button+button:not(.inbox-list-item):not(.search-result){margin-block-start:0}
+main .student-side-lesson{margin-block-end:10px}
+main .student-side-lesson button{min-height:44px;white-space:normal}
+main .inbox-list .action-cluster{display:grid;gap:8px!important;margin:10px}
+main .inbox-list .inbox-list-item{border:1px solid var(--line)!important;border-radius:9px}
+main .inbox-list .inbox-list-item:last-child{border-bottom:1px solid var(--line)!important}
+main form.stack > button,main form.stack > .action-cluster{margin-top:14px}
+main .field+button,main label+button{margin-top:12px}
+main .row>label+button{margin-top:0}
+@media(max-width:760px){
+  main .row,main .actions,main .tabs,main .action-cluster{row-gap:12px!important}
+  main .row>button,main .actions>button,main .action-cluster>button{min-height:44px;min-width:0;text-align:center}
+  main .student-filters.row>button{margin-top:0}
+  main .inbox-grid{gap:20px}
+  main .onboarding-step-actions{gap:12px!important}
+  .topbar .search{gap:10px}
+  .support-panel button,.support-panel .btn{min-height:44px}
+}
