@@ -19,7 +19,7 @@ function createEnrollmentTicker(events,options={}){
   const active=()=>!document.hidden&&options.isActive?.()!==false;
   function dismiss(){if(!notice)return;const el=notice;notice=null;el.classList.remove('visible');setTimeout(()=>el.remove(),450);clearTimeout(hideTimer)}
   function show(event){
-    dismiss();const el=document.createElement('aside');el.className='enrollment-notice';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+    dismiss();const el=document.createElement('aside');el.className='enrollment-notice'+(options.preview?' enrollment-preview':'');el.setAttribute('role','status');el.setAttribute('aria-live','polite');
     const avatar=document.createElement('div');avatar.className='enrollment-avatar';avatar.setAttribute('aria-hidden','true');
     if(event.sprite&&(options.internal===true||options.preview===true)){avatar.style.backgroundImage='url('+event.sprite.url+')';avatar.style.backgroundSize=event.sprite.size;avatar.style.backgroundPosition=event.sprite.position}
     else if(event.photo){const img=document.createElement('img');img.src=event.photo;img.alt='';img.onerror=()=>{img.remove();avatar.textContent=event.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')};avatar.appendChild(img)}

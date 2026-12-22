@@ -191,3 +191,10 @@ main .row>label+button{margin-top:0}
   50%{opacity:1;background:#a4ffd5;box-shadow:0 0 7px #72f4bde0,0 0 15px #62e8ac70}
 }
 @media(prefers-reduced-motion:reduce){.public-topstrip-dot{animation:none;opacity:1}}
+
+/* Dimming is a slow luminance change and remains visible with reduced motion. */
+@media(prefers-reduced-motion:reduce){
+  .public-topstrip-dot{animation:forge-status-breathe 4s ease-in-out infinite}
+  .enrollment-notice.enrollment-preview{transform:translate(-50%,calc(100% + 36px));transition:transform .42s ease,opacity .4s}
+  .enrollment-notice.enrollment-preview.visible{transform:translate(-50%,0)}
+}
