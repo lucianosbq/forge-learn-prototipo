@@ -198,3 +198,5 @@ main .row>label+button{margin-top:0}
   .enrollment-notice.enrollment-preview{transform:translate(-50%,calc(100% + 36px));transition:transform .42s ease,opacity .4s}
   .enrollment-notice.enrollment-preview.visible{transform:translate(-50%,0)}
 }
+
+.demo-banner[hidden]{display:none!important}.enrollment-preview-link{color:#c6e6f5;font-size:12px;text-decoration:underline;align-self:center}

@@ -116,8 +116,8 @@ vm.runInContext(`
  for(const track of tracks){let seen=new Set();let hours=0;for(const id of track.modulos){const m=byModule.get(id);assert(m);assert(!seen.has(id));assert(m.pre_requisitos.every(p=>seen.has(p)));seen.add(id);hours+=m.horas}assert.equal(hours,track.horas)}
  assert.equal(verifiedEnrollmentEvents({events:[]}).length,0);
  assert.equal(verifiedEnrollmentEvents({events:[{id:'test',displayName:'QA',course:'SQL',registeredAt:'2025-01-01',status:'confirmed',verified:true,publicConsent:false}]}).length,0);
- assert.equal(enrollmentInterval(()=>0),15000);assert.equal(enrollmentInterval(()=>0.99999999),90000);
- console.log('Currículo: 33 módulos, 8 percursos, 360h únicas; feed público vazio e intervalo 15 a 90 segundos verificados.');
+ assert.equal(enrollmentInterval(()=>0),5000);assert.equal(enrollmentInterval(()=>0.99999999),30000);
+ console.log('Currículo: 33 módulos, 8 percursos, 360h únicas; feed público vazio e intervalo 5 a 30 segundos verificados.');
 `,sandbox);
 
 vm.runInContext(`

@@ -1,6 +1,6 @@
 'use strict';
 
-function enrollmentInterval(random=Math.random){return 15000+Math.floor(random()*75001)}
+function enrollmentInterval(random=Math.random){return 5000+Math.floor(random()*25001)}
 function verifiedEnrollmentEvents(payload,now=Date.now()){
   const rows=Array.isArray(payload?.events)?payload.events:[],seen=new Set(),out=[];
   for(const event of rows){
@@ -30,7 +30,7 @@ function createEnrollmentTicker(events,options={}){
     const detail=document.createElement('small');detail.textContent=options.preview?'Perfil e evento ilustrativos':options.internal===true?'Matrícula no cenário apresentado':new Date(event.registeredAt).toLocaleDateString('pt-BR');
     copy.append(name,content,detail);const close=document.createElement('button');close.type='button';close.className='enrollment-close';close.setAttribute('aria-label','Fechar aviso de matrícula');close.textContent='×';close.addEventListener('click',dismiss);
     el.append(avatar,copy,close);document.body.appendChild(el);notice=el;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('visible')));
-    const scheduleHide=()=>{clearTimeout(hideTimer);hideTimer=setTimeout(dismiss,7000)};
+    const scheduleHide=()=>{clearTimeout(hideTimer);hideTimer=setTimeout(dismiss,options.preview?4200:7000)};
     el.addEventListener('pointerenter',()=>clearTimeout(hideTimer));el.addEventListener('pointerleave',scheduleHide);el.addEventListener('focusin',()=>clearTimeout(hideTimer));el.addEventListener('focusout',scheduleHide);scheduleHide();options.onShow?.(event);
   }
   function schedule(delay=enrollmentInterval()){
@@ -50,7 +50,7 @@ function enrollmentPreviewRecords(){
 }
 function initializePublicEnrollments(){
   let ticker=null,loaded=false,loading=false,previewTicker=null,previewRunning=false,sound=false,audio=null;
-  let previewEnabled=new URLSearchParams(location.search).get('preview')==='matriculas';
+  const previewEnabled=new URLSearchParams(location.search).get('preview')==='matriculas';
   const isPublic=()=>['welcome','business','about'].includes(state.route);
   const isPreview=()=>previewEnabled&&state.route==='welcome';
   function tick(){
@@ -62,16 +62,16 @@ function initializePublicEnrollments(){
   }
   function controls(){
     const banner=document.querySelector('.demo-banner');if(!banner||state.route!=='welcome')return;
-    let panel=banner.querySelector('.enrollment-preview-controls');
-    if(!panel){panel=document.createElement('div');panel.className='enrollment-preview-controls';banner.append(panel);}
-    panel.innerHTML='<button type="button" class="enrollment-preview-toggle" aria-pressed="'+previewEnabled+'">'+(previewEnabled?'Encerrar prévia de matrículas':'Ver prévia de matrículas')+'</button>'+(previewEnabled?'<span>Perfis ilustrativos · aviso a cada 15–90 s</span><button type="button" class="enrollment-preview-sound" aria-pressed="'+sound+'">'+(sound?'Som ligado':'Ativar som')+'</button>':'');
-    panel.querySelector('.enrollment-preview-toggle').addEventListener('click',()=>{previewEnabled=!previewEnabled;update();});
-    panel.querySelector('.enrollment-preview-sound')?.addEventListener('click',async()=>{
-      sound=!sound;
-      if(sound){try{audio||=new AudioContext();await audio.resume();tick()}catch{sound=false}}
-      controls();
-    });
+    if(isPreview()){banner.hidden=true;return}
+    const footer=document.querySelector('.public-footer');if(!footer||footer.querySelector('.enrollment-preview-link'))return;
+    const link=document.createElement('a');link.className='enrollment-preview-link';link.href='?preview=matriculas#welcome';link.textContent='Prévia de matrículas';footer.append(link);
   }
+  async function enablePreviewSound(){
+    if(!isPreview()||sound)return;
+    try{audio||=new AudioContext();await audio.resume();sound=audio.state==='running'}catch{sound=false}
+  }
+  document.addEventListener('pointerdown',enablePreviewSound,{passive:true});
+  document.addEventListener('keydown',enablePreviewSound);
   async function update(){
     controls();
     if(isPreview()){
