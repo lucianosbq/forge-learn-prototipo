@@ -118,7 +118,10 @@
     if(c.preferences[category]===false) return;
     c.notifications.unshift({id:nextId(c.notifications),text,target,time:'Agora',read:false,archived:false,category,questionId,version});
   }
-  function updatePoints(n) {get().points+=n;}
+  function record(event,key,details={}) {if(typeof track==='function')track(event,{...details,key:String(key)});}
+  function eventGroupId(e) {return e.studyGroupId??null;}
+  function eventVisible(e,s=state) {const groupId=eventGroupId(e);return e.status!=='Cancelado'&&(groupId?Boolean(window.StudyGroups?.isJoined?.(groupId,s)):!e.group||['SQL A','Todos'].includes(e.group));}
+  function challengeReward(id) {return window.Gamification?.challengeReward(id)??0;}
   function toggle(list,id) {const i=list.indexOf(id);if(i>=0){list.splice(i,1);return false;}list.push(id);return true;}
   function pollCard(p,c) {
     if(!p.poll) return '';
@@ -148,7 +151,7 @@
       card(form(input('fs','Buscar publicações',c.search,'Assunto, pessoa ou palavra')+select('fm','Mostrar',['Todos','Meus espaços','Salvos'],c.feedMode)+select('fo','Ordenar',['Recentes','Mais úteis'],c.feedSort)+select('fp','Espaço',[{id:'',name:'Todos os espaços'},...groups],c.activeSpace)+btnSubmit('Aplicar filtros'),inline('filterFeed')))+
       (posts.length?posts.map(p=>postCard(p,c)).join(''):empty('Nenhuma publicação corresponde aos filtros.'))+'</section><aside class="stack">'+card('<div class="eyebrow">APOIO ENTRE COLEGAS</div><h2>Estude em dupla</h2><p>Compare uma consulta, explique o raciocínio e receba uma sugestão de teste.</p>'+go('connections','Encontrar dupla','primary'))+
       card('<h2>Perguntas da turma</h2><p>'+visibleQuestions(s).filter(q=>q.status==='Aberta').length+' aguardando uma resposta.</p>'+go('questions','Ver perguntas'))+
-      card('<h2>Próximo encontro</h2><p>'+safe(c.events[0]?.title||'Nenhum evento publicado')+'</p>'+go('events','Ver agenda'))+
+      card('<h2>Próximo encontro</h2><p>'+safe(c.events.find(e=>eventVisible(e,s))?.title||'Nenhum evento publicado')+'</p>'+go('events','Ver agenda'))+
       card('<h2>Modo de convivência</h2><p class="muted">Respeite o ritmo dos colegas, preserve dados pessoais e denuncie conteúdo inadequado.</p>')+'</aside></div>';
   }
   function spaces(s) {
@@ -169,7 +172,7 @@
       row(b(expanded?'Ocultar detalhes':'Abrir pergunta','selectQuestion',num(q.id)),b(following?'Deixar de acompanhar':'Acompanhar','followQuestion',num(q.id)),(available?b('Retornar à aula','returnLesson',num(q.id)):'<span class="muted">'+(link?'Aula em revisão':'Sem aula vinculada')+'</span>'))+
       (expanded?'<div class="stack">'+(q.replyHistory?.length?'<details><summary>Respostas anteriores ('+q.replyHistory.length+')</summary>'+q.replyHistory.map(previous=>'<div class="cf-answer"><strong>'+safe(previous.owner||'Tutoria')+'</strong><p>'+safe(previous.reply)+'</p></div>').join('')+'</details>':'')+(q.status==='Aberta'&&q.own?'<p class="muted">Sua pergunta aguarda resposta. Você pode testar a ideia com um colega enquanto isso.</p><p>Veja a <button class="btn" type="button" onclick="navigate(\'connections\')">revisão por pares</button>.</p>':'')+
       (q.own&&q.status==='Respondida'?b('Confirmar que resolveu','resolve',num(q.id),'primary'):'')+
-      (q.own&&q.status!=='Aberta'?b('Reabrir dúvida','reopen',num(q.id)):'')+b(q.flag?'Denúncia registrada':'Denunciar conteúdo','flagQuestion',num(q.id))+'</div>':''));
+      (q.own&&q.status!=='Aberta'?b('Reabrir dúvida','reopen',num(q.id)):'')+(q.peerReplies||[]).map(pr=>'<div class="cf-answer"><strong>'+safe(pr.author)+'</strong><p>'+safe(pr.text)+'</p></div>').join('')+(!q.own&&q.status!=='Resolvida'?form(field('qr'+q.id,'Contribua com a discussão','Explique uma estratégia e um teste de validação.')+btnSubmit('Responder à pergunta'),inline('peerReply',num(q.id))):'')+b(q.flag?'Denúncia registrada':'Denunciar conteúdo','flagQuestion',num(q.id))+'</div>':''));
   }
   function questions(s) {
     const c=ensure(s);
@@ -225,7 +228,7 @@
   }
   function eventDate(e){const date=new Date(e.day+'T12:00:00');return Number.isNaN(date.getTime())?safe(e.day):new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',weekday:'short'}).format(date);}
   function events(s) {
-    const c=ensure(s), list=c.events.filter(e=>e.status!=='Cancelado'&&(!e.group||['SQL A','Todos'].includes(e.group))&&(c.eventFilter!=='Confirmados'||e.joined));
+    const c=ensure(s), list=c.events.filter(e=>eventVisible(e)&&(c.eventFilter!=='Confirmados'||e.joined));
     return heading('ENCONTROS','Agenda da comunidade','Plantões, encontros de estudo e apresentações de projetos. Horários de Brasília.')+
       card(row(b('Todos os eventos','eventFilter',param('Todos'),c.eventFilter==='Todos'?'primary':''),b('Minhas inscrições','eventFilter',param('Confirmados'),c.eventFilter==='Confirmados'?'primary':'')))+
       (list.length?cols(...list.map(e=>card(
@@ -238,17 +241,13 @@
     const c=ensure(s);
     return heading('PRÁTICA','Desafios da comunidade','Aplique suas habilidades e ajude os colegas a aprender com casos de negócio.')+
       cols(...c.challenges.map(ch=>card(
-        '<div class="cf-card-main">'+row(tag(ch.level),tag(ch.reward+' pontos'))+'<h2>'+safe(ch.title)+'</h2><p>'+safe(ch.desc)+'</p>'+
+        '<div class="cf-card-main">'+row(tag(ch.level),tag(challengeReward(ch.id)+' pontos'))+'<h2>'+safe(ch.title)+'</h2><p>'+safe(ch.desc)+'</p>'+
         (ch.done?'<div class="cf-answer"><strong>Entrega concluída</strong><p>'+safe(ch.answer)+'</p></div>':ch.joined?form(field('ca'+ch.id,'Descreva sua resposta','Explique como conferiu o resultado.',ch.answer)+btnSubmit('Registrar entrega'),inline('challengeDone',param(ch.id))):'')+'</div>'+
         '<div class="cf-card-footer">'+(!ch.done&&!ch.joined?b('Participar do desafio','challengeJoin',param(ch.id),'primary'):'')+row(go('lesson','Praticar'),go('community-feed','Conversar com a turma'))+'</div>','cf-uniform-card cf-challenge-card')));
   }
   function leaderboard(s) {
     const c=ensure(s);
-    return heading('RECONHECIMENTO','Evolução e contribuições','Você ganha pontos ao concluir desafios ou revisar soluções de colegas. Participar é opcional.')+
-      cols(card('<div class="eyebrow">SEUS PONTOS</div><div class="metric">'+safe(c.points)+'</div><p>Ganhos por entregas de desafios e revisão entre pares nesta demonstração.</p>'+go('challenges','Praticar um desafio','primary')),
-      card('<h2>Visibilidade do perfil</h2><p>'+safe(!c.directoryVisible?'Seu perfil está oculto do diretório e do ranking.':c.shownRank?'Seu perfil fictício aparece no ranking.':'Você não está participando do ranking público.')+'</p>'+(c.directoryVisible?b(c.shownRank?'Ocultar meu perfil':'Exibir meu perfil no ranking','rankOpt'):go('members','Rever privacidade'))),
-      card('<h2>Conquista da semana</h2><p>'+safe(c.peerReviewed?'Revisor em formação · uma avaliação compartilhada.':'Conquiste o reconhecimento de revisor ao ajudar um colega.')+'</p>'+go('connections','Revisar com um colega')))+
-      card('<h2>Ranking demonstrativo</h2><div class="list">'+[{name:'Lia Martins',p:180},{name:'Rafael Nunes',p:150},{name:'Ana Castro',p:120},...(c.shownRank&&c.directoryVisible?[{name:'Você',p:c.points}]:[])].filter(p=>!blockedAuthor(c,p.name)).sort((a,b)=>b.p-a.p).map((p,i)=>row('<strong>'+(i+1)+'. '+safe(p.name)+'</strong>',tag(p.p+' pontos'))).join('')+'</div>');
+    return window.Gamification.renderRanking(people.filter(p=>p.group==='SQL A'),c);
   }
   function resources(s) {
     const c=ensure(s), list=assetList.filter(a=>(c.resourceMode!=='Favoritos'||c.resourceSaved.includes(a.id))&&contains([a.title,a.category,a.desc].join(' '),c.resourceSearch));
@@ -273,7 +272,7 @@
       form(select('nf','Mostrar',['Caixa de entrada','Não lidas','Perguntas','Conexões','Eventos','Reconhecimento','Publicações','Mensagens','Arquivadas'],c.noticeFilter)+btnSubmit('Filtrar'),inline('noticeFilter')))+
       card('<details '+(c.preferencesOpen?'open':'')+'><summary>Preferências de avisos</summary><p class="muted">Selecione as categorias de avisos locais que deseja receber. E-mail e push ainda dependem de integração.</p>'+
       form(Object.keys(c.preferences).map(key=>'<label class="field"><input type="checkbox" id="pref-'+safe(key)+'" '+(c.preferences[key]?'checked':'')+'> '+safe(key==='Resumo'?'Resumo de atividade (prévia nesta tela)':key)+'</label>').join('')+btnSubmit('Salvar preferências'),inline('savePreferences'))+'</details>'+
-      (c.preferences.Resumo?'<details><summary>Prévia do resumo das suas comunidades</summary><ul><li>'+c.posts.filter(p=>c.joined.includes(p.space)&&canReadPost(c,p)).length+' publicações de espaços que você acompanha</li><li>'+visibleQuestions(s).filter(q=>q.own&&q.status==='Respondida').length+' respostas aguardando sua revisão</li><li>'+c.events.filter(e=>e.joined&&e.status!=='Cancelado').length+' inscrições em encontros</li></ul></details>':''))+
+      (c.preferences.Resumo?'<details><summary>Prévia do resumo das suas comunidades</summary><ul><li>'+c.posts.filter(p=>c.joined.includes(p.space)&&canReadPost(c,p)).length+' publicações de espaços que você acompanha</li><li>'+visibleQuestions(s).filter(q=>q.own&&q.status==='Respondida').length+' respostas aguardando sua revisão</li><li>'+c.events.filter(e=>e.joined&&eventVisible(e,s)).length+' inscrições em encontros</li></ul></details>':''))+
       (list.length?list.map(n=>card(row(tag(n.archived?'Arquivada':n.read?'Lida':'Nova'),tag(n.category||categoryOf(n.target)),'<small class="muted">'+safe(n.time)+'</small>')+'<h2>'+safe(n.text)+'</h2>'+row(b('Abrir','openNotification',num(n.id)),n.read?'':b('Marcar como lida','readNotification',num(n.id)),b(n.archived?'Restaurar à caixa':'Arquivar','archiveNotification',num(n.id))))).join(''):empty('Nenhuma notificação corresponde aos filtros.'));
   }
   function findQuestion(id){return visibleQuestions(state).find(q=>q.id===id);}
@@ -309,78 +308,87 @@
       c.posts.filter(p=>canReadPost(c,p)).forEach(p=>add(p.title,'Publicação · '+nameOf(p.space),'community-feed',inline('openPost',num(p.id)),p.body));
       visibleQuestions(state).forEach(q=>add(q.title,'Dúvida · '+q.lesson,'questions',inline('openQuestion',num(q.id)),[q.body,q.reply].join(' ')));
       people.filter(p=>p.group==='SQL A'&&!c.blocked.includes(p.id)).forEach(p=>add(p.name,'Perfil · '+p.role,'members',inline('openMember',param(p.id)),p.interests.join(' ')));
-      c.events.filter(e=>e.status!=='Cancelado'&&(!e.group||['SQL A','Todos'].includes(e.group))).forEach(e=>add(e.title,'Evento · '+e.day,'events',inline('openEvent',param(e.id)),e.description));
+      c.events.filter(e=>eventVisible(e,state)).forEach(e=>add(e.title,'Evento · '+e.day,'events',inline('openEvent',param(e.id)),e.description));
       assetList.forEach(a=>add(a.title,'Biblioteca · '+a.category,'resources',inline('openResource',param(a.id)),a.text));
       return hits;
     },
     openPost(id){const p=findPost(id);if(!p)return;const c=get();c.selectedPost=id;c.activeSpace=p.space;c.feedMode='Todos';c.search='';save();navigate('community-feed');},
     openMember(id){const c=get(),p=people.find(item=>item.id===id&&item.group==='SQL A'&&!c.blocked.includes(item.id));if(!p)return;c.memberProfile=id;c.memberSearch=p.name;c.memberInterest='Todos';c.memberAvailable=false;save();navigate('members');},
-    openEvent(id){const c=get();c.selectedEvent=String(id);c.eventFilter='Todos';save();navigate('events');},
+    openEvent(id){const c=get();if(!c.events.some(e=>String(e.id)===String(id)&&eventVisible(e)))return toast('Encontro indisponível.');c.selectedEvent=String(id);c.eventFilter='Todos';save();navigate('events');},
     openResource(id){const a=assetList.find(item=>item.id===id);if(!a)return;get().resourceSearch=a.title;get().resourceMode='Todos';save();navigate('resources');},
     post(){
       const c=get(),title=val('pt'),body=val('pb'),space=val('ps'),options=val('po').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       if(!title||!body||!groups.some(g=>g.id===space)||!canPost(c,space)){toast('Preencha título, texto e um espaço do qual participa.');return;}
       if(options.length&&(options.length<2||options.length>5||new Set(options.map(normalize)).size!==options.length)){toast('A enquete precisa de 2 a 5 opções diferentes.');return;}
       if(c.posts.some(p=>same(p.title,title)&&same(p.body,body)&&p.space===space)){toast('Esta publicação já está registrada.');return;}
-      c.posts.unshift({id:nextId(c.posts),author:'Você',title,body,space,time:'Agora',likes:0,liked:false,saved:false,comments:[],flag:false,moderation:'Liberada',...(options.length?{poll:options.map(label=>({label,votes:0}))}:{})});
+      c.posts.unshift({id:nextId(c.posts),author:'Você',title,body,space,time:'Agora',likes:0,liked:false,saved:false,comments:[],flag:false,moderation:'Liberada',...(options.length?{poll:options.map(label=>({label,votes:0}))}:{})});record('post_create',c.posts[0].id,{subject:title});
       c.activeSpace=space;c.search='';c.feedMode='Todos';c.feedSort='Recentes';finish('Publicação registrada na demonstração.');
     },
     votePoll(id,choice){
       const p=findPost(id),c=get();if(!p?.poll||!canPost(c,p.space)||!p.poll[choice])return;
       const old=c.pollAnswers[id];if(old===choice){delete c.pollAnswers[id];p.poll[choice].votes=Math.max(0,p.poll[choice].votes-1);finish('Voto removido.');return;}
       if(old!==undefined&&p.poll[old])p.poll[old].votes=Math.max(0,p.poll[old].votes-1);
-      c.pollAnswers[id]=choice;p.poll[choice].votes=(p.poll[choice].votes||0)+1;finish('Voto registrado.');
+      c.pollAnswers[id]=choice;p.poll[choice].votes=(p.poll[choice].votes||0)+1;record('poll_vote',id,{postId:id});finish('Voto registrado.');
     },
     shareProject(title,desc,id=null){const c=get();if(!title||!desc)return false;const existing=c.posts.find(p=>p.space==='projetos'&&p.author==='Você'&&((id!==null&&p.projectId===id)||same(p.title,title)&&same(p.body,desc)));if(!c.joined.includes('projetos'))c.joined.push('projetos');if(!existing)c.posts.unshift({id:nextId(c.posts),projectId:id,author:'Você',title,body:desc,space:'projetos',time:'Agora',likes:0,liked:false,saved:false,comments:[],flag:false,moderation:'Liberada'});c.activeSpace='projetos';c.selectedPost=existing?.id||c.posts[0].id;c.search='';c.feedMode='Todos';c.feedSort='Recentes';save();return true;},
     filterFeed(){const c=get();c.search=val('fs');c.feedMode=val('fm');c.feedSort=val('fo')||'Recentes';c.activeSpace=val('fp');finish();},
-    likePost(id){const p=findPost(id);if(!p||!canPost(get(),p.space))return;p.liked=!p.liked;p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));finish();},
-    savePost(id){const p=findPost(id);if(!p)return;p.saved=!p.saved;finish(p.saved?'Publicação salva.':'Publicação removida dos salvos.');},
+    likePost(id){const p=findPost(id);if(!p||!canPost(get(),p.space))return;p.liked=!p.liked;p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));if(p.liked)record('post_like',id,{postId:id});finish();},
+    savePost(id){const p=findPost(id);if(!p)return;p.saved=!p.saved;if(p.saved)record('post_save',id,{postId:id});finish(p.saved?'Publicação salva.':'Publicação removida dos salvos.');},
     flagPost(id){const p=findPost(id);if(!p||p.flag)return;p.flag=true;p.moderation='Em revisão';finish('Publicação encaminhada à moderação.');},
-    commentPost(id){const p=findPost(id),text=val('pc'+id);if(!p||!text||!canPost(get(),p.space)){toast('Participe do espaço e escreva um comentário.');return;}p.comments||=[];if(p.comments.some(c=>c.author==='Você'&&same(c.text,text))){toast('Este comentário já está registrado.');return;}p.comments.push({author:'Você',text});get().selectedPost=id;finish('Comentário registrado.');},
-    joinSpace(id){const c=get();if(id==='sql'||!groups.some(g=>g.id===id)){toast('O acesso à turma acompanha a matrícula demonstrativa.');return;}const joined=toggle(c.joined,id);finish(joined?'Você entrou no espaço.':'Você saiu do espaço.');},
-    spaceOpen(id){const c=get();c.activeSpace=id;c.feedMode='Todos';c.search='';save();navigate('community-feed');},
+    commentPost(id){const p=findPost(id),text=val('pc'+id);if(!p||!text||!canPost(get(),p.space)){toast('Participe do espaço e escreva um comentário.');return;}p.comments||=[];if(p.comments.some(c=>c.author==='Você'&&same(c.text,text))){toast('Este comentário já está registrado.');return;}p.comments.push({author:'Você',text});record('post_comment',id+':comment-'+p.comments.length,{postId:id,subject:p.title});get().selectedPost=id;finish('Comentário registrado.');},
+    joinSpace(id){const c=get();if(id==='sql'||!groups.some(g=>g.id===id)){toast('O acesso à turma acompanha a matrícula demonstrativa.');return;}const joined=toggle(c.joined,id);if(joined)record('space_join',id,{spaceId:id});finish(joined?'Você entrou no espaço.':'Você saiu do espaço.');},
+    spaceOpen(id){const c=get();if(id&&groups.some(g=>g.id===id)&&(id!=='sql'||canPost(c,id)))record('space_open',id,{spaceId:id});c.activeSpace=id;c.feedMode='Todos';c.search='';save();navigate('community-feed');},
     filterQuestions(){const c=get();c.questionSearch=val('qs');c.questionFilter=val('qf');finish();},
     createQuestion(){const c=get();const lesson=val('ql'),title=val('qt'),body=val('qb');if(!lesson||!title||!body){toast('Preencha a aula, o título e a dúvida.');return;}const existing=state.questions.find(q=>q.group==='SQL A'&&same(q.lesson,lesson)&&same(q.title,title)&&q.moderation!=='Ocultada');if(existing){c.selectedQuestion=existing.id;c.questionSearch='';c.questionFilter='Todas';finish('Já existe uma pergunta com este título nesta aula. Acompanhe a discussão.');return;}const link=window.studentActions?.resolveLesson?.(lesson,c.composedCourse,c.composedIndex);const q={id:nextId(state.questions),title,body,author:'Você',group:'SQL A',lesson,status:'Aberta',owner:'',reply:'',flag:false,time:'Agora',own:true,helpful:0,...link};state.questions.unshift(q);if(typeof track==='function')track('question_create',{questionId:q.id,author:'Você',course:q.courseId,lesson:q.lesson,group:q.group});c.selectedQuestion=q.id;c.questionSearch='';c.questionFilter='Todas';c.composedLesson=lesson;c.composedCourse=link?.courseId;c.composedIndex=link?.lessonIndex;finish('Pergunta registrada e disponível à tutoria.');},
-    returnLesson(id){const q=findQuestion(id);if(!q){toast('Pergunta indisponível.');return;}const link=lessonLink(q);if(!link){toast('Esta pergunta não tem uma aula vinculada.');return;}if(!window.studentActions?.canOpenLesson?.(link.courseId,link.lessonIndex))return toast('A aula vinculada está temporariamente indisponível.');if(typeof track==='function')track('return_to_lesson',{questionId:id,author:'Você',lesson:q.lesson,course:link.courseId,group:q.group});window.studentActions.open(link.courseId,link.lessonIndex);},
+    returnLesson(id){const q=findQuestion(id);if(!q){toast('Pergunta indisponível.');return;}const link=lessonLink(q);if(!link){toast('Esta pergunta não tem uma aula vinculada.');return;}if(!window.studentActions?.canOpenLesson?.(link.courseId,link.lessonIndex))return toast('A aula vinculada está temporariamente indisponível.');if(q.reply||q.peerReplies?.length||q.replyHistory?.length)record('return_to_lesson',id,{questionId:id,author:'Você',lesson:q.lesson,course:link.courseId,group:q.group});window.studentActions.open(link.courseId,link.lessonIndex);},
     selectQuestion(id){const c=get();c.selectedQuestion=c.selectedQuestion===id?null:id;finish();},
     openQuestion(id){if(!findQuestion(id)){toast('Esta pergunta não está disponível para a sua turma.');return;}const c=get();c.selectedQuestion=id;c.questionFilter='Todas';c.questionSearch='';save();navigate('questions');},
     resolve(id){const q=findQuestion(id);if(!q?.own||q.status!=='Respondida')return;q.status='Resolvida';if(typeof track==='function')track('question_resolve',{questionId:q.id,author:'Você',lesson:q.lesson,group:q.group});finish('Dúvida resolvida. Retome sua prática para testar a solução.');},
     reopen(id){const q=findQuestion(id);if(!q?.own||q.status==='Aberta')return;if(q.reply){q.replyHistory||=[];q.replyHistory.push({owner:q.owner,reply:q.reply});}q.status='Aberta';q.owner='';q.reply='';q.replyVersion=(Number(q.replyVersion)||0)+1;if(typeof track==='function')track('question_reopen',{questionId:q.id,author:'Você'});finish('Pergunta reaberta para revisão da tutoria.');},
-    followQuestion(id){const c=get();if(!findQuestion(id))return;const following=toggle(c.following,id);finish(following?'Você acompanha esta pergunta.':'Você deixou de acompanhar esta pergunta.');},
-    helpfulQuestion(id){const c=get(),q=findQuestion(id);if(!q?.reply)return;const marked=toggle(c.helpful,id);q.helpful=Math.max(0,(Number(q.helpful)||0)+(marked?1:-1));finish(marked?'Resposta marcada como útil.':'Avaliação removida.');},
+    followQuestion(id){const c=get();if(!findQuestion(id))return;const following=toggle(c.following,id);if(following)record('question_follow',id,{questionId:id});finish(following?'Você acompanha esta pergunta.':'Você deixou de acompanhar esta pergunta.');},
+    helpfulQuestion(id){const c=get(),q=findQuestion(id);if(!q?.reply)return;const marked=toggle(c.helpful,id);q.helpful=Math.max(0,(Number(q.helpful)||0)+(marked?1:-1));if(marked)record('helpful_question',id,{questionId:id});finish(marked?'Resposta marcada como útil.':'Avaliação removida.');},
+    peerReply(id){
+      const q=findQuestion(id),text=val('qr'+id);
+      if(!q||q.own||q.status==='Resolvida'||!text){toast('Escreva uma contribuição para uma pergunta ativa de um colega.');return;}
+      q.peerReplies||=[];
+      if(q.peerReplies.some(reply=>reply.author==='Você'&&same(reply.text,text))){toast('Esta contribuição já está registrada.');return;}
+      q.peerReplies.push({author:'Você',text,time:'Agora'});
+      record('peer_reply',id,{questionId:id,author:'Você',recipient:q.author,subject:q.title});
+      finish('Resposta registrada para o colega. A confirmação da dúvida continua disponível ao autor.');
+    },
     flagQuestion(id){const q=findQuestion(id);if(!q||q.flag)return;q.flag=true;q.moderation='Em revisão';finish('Pergunta encaminhada à moderação.');},
     memberFilter(){const c=get();c.memberSearch=val('ms');c.memberInterest=val('mi')||'Todos';c.memberAvailable=Boolean(byId('ma')?.checked);finish();},
     toggleDirectory(){const c=get();c.directoryVisible=!c.directoryVisible;if(!c.directoryVisible)c.shownRank=false;finish('Preferência de visibilidade salva.');},
     toggleDM(){const c=get();c.dmEnabled=!c.dmEnabled;finish(c.dmEnabled?'Mensagens diretas ativadas.':'Mensagens diretas desativadas.');},
     memberDetail(id){const c=get();c.memberProfile=c.memberProfile===id?'':id;finish();},
-    connect(id){const c=get();if(c.blocked.includes(id)||c.connections.includes(id)||!people.some(p=>p.id===id&&p.group==='SQL A'))return;const pending=toggle(c.pending,id);finish(pending?'Solicitação registrada. Aguarde o aceite.':'Solicitação cancelada.');},
-    accept(id){const c=get();if(!c.pending.includes(id)||c.blocked.includes(id))return;toggle(c.pending,id);if(!c.connections.includes(id))c.connections.push(id);note(state,'Nova conexão aceita na simulação.','connections');finish('Aceite simulado.');},
+    connect(id){const c=get();if(c.blocked.includes(id)||c.connections.includes(id)||!people.some(p=>p.id===id&&p.group==='SQL A'))return;const pending=toggle(c.pending,id);if(pending)record('connection_request',id,{memberId:id});finish(pending?'Solicitação registrada. Aguarde o aceite.':'Solicitação cancelada.');},
+    accept(id){const c=get();if(!c.pending.includes(id)||c.blocked.includes(id))return;toggle(c.pending,id);if(!c.connections.includes(id))c.connections.push(id);record('connection_accept',id,{memberId:id});note(state,'Nova conexão aceita na simulação.','connections');finish('Aceite simulado.');},
     removeConnection(id){const c=get();if(c.connections.includes(id))toggle(c.connections,id);finish('Conexão removida.');},
     block(id){const c=get();if(!c.blocked.includes(id))c.blocked.push(id);if(c.connections.includes(id))toggle(c.connections,id);if(c.pending.includes(id))toggle(c.pending,id);if(id==='lia')c.peer=false;finish('Perfil bloqueado nesta demonstração.');},
     unblock(id){const c=get();if(c.blocked.includes(id))toggle(c.blocked,id);finish('Perfil desbloqueado.');},
     togglePeer(){const c=get();if(c.blocked.includes('lia')){toast('A dupla está bloqueada.');return;}c.peer=!c.peer;finish(c.peer?'Sua participação é voluntária.':'Você saiu da dupla.');},
-    peerReview(){const c=get(),value=val('pf');if(!c.peer||c.blocked.includes('lia')||!value||c.peerReviewed){toast('Participe de uma dupla e registre um feedback específico.');return;}c.peerFeedback=value;c.peerReviewed=true;if(typeof track==='function')track('peer_review',{id:'sql-join-01',author:'Você',recipient:'Lia Martins'});updatePoints(25);note(state,'Sua revisão foi registrada. Confira a evolução.','leaderboard');finish('Revisão registrada. +25 pontos de contribuição.');},
+    peerReview(){const c=get(),value=val('pf');if(!c.peer||c.blocked.includes('lia')||!value||c.peerReviewed){toast('Participe de uma dupla e registre um feedback específico.');return;}c.peerFeedback=value;c.peerReviewed=true;if(typeof track==='function')track('peer_review',{id:'sql-join-01',author:'Você',recipient:'Lia Martins'});note(state,'Sua revisão foi registrada. Confira a evolução.','leaderboard');finish('Revisão registrada.');},
     chatOpen(id){const c=get();if(!c.dmEnabled||c.blocked.includes(id)||!c.connections.includes(id)){toast('É necessário ativar mensagens e aceitar a conexão para conversar.');return;}c.activeChat=id;save();navigate('messages');},
     muteChat(id){const c=get();finish(toggle(c.chatMuted,id)?'Avisos silenciados.':'Avisos ativados.');},
     reportChat(id){const c=get();if(!c.connections.includes(id)||c.blocked.includes(id))return toast('Conversa indisponível.');const report=chatReport(c,id);if(report?.moderation==='Ocultada')return toast('Conversa já ocultada pela moderação.');if(report?.flag)return toast('Esta denúncia já está em revisão.');if(report){report.flag=true;report.moderation='Em revisão';report.body=makeChatReport(c,id,report.id).body;}else c.chatReports.push(makeChatReport(c,id,nextId(c.chatReports)));finish('Conversa sinalizada para moderação.');},
-    sendChat(id){const c=get(),text=val('dm');if(chatReport(c,id)?.moderation==='Ocultada')return toast('Conversa ocultada pela moderação.');if(!c.dmEnabled||!text||!c.connections.includes(id)||c.blocked.includes(id)){toast('Ative mensagens e escreva para uma conexão aceita.');return;}c.messages[id]||=[];c.messages[id].push({author:'Você',text,time:'Agora'});finish('Mensagem registrada localmente.');},
+    sendChat(id){const c=get(),text=val('dm');if(chatReport(c,id)?.moderation==='Ocultada')return toast('Conversa ocultada pela moderação.');if(!c.dmEnabled||!text||!c.connections.includes(id)||c.blocked.includes(id)){toast('Ative mensagens e escreva para uma conexão aceita.');return;}c.messages[id]||=[];c.messages[id].push({author:'Você',text,time:'Agora'});record('peer_message',id+':message-'+c.messages[id].length,{memberId:id});finish('Mensagem registrada localmente.');},
     eventFilter(value){get().eventFilter=value;finish();},
-    rsvp(id){const c=get(),e=c.events.find(e=>String(e.id)===String(id));if(!e||e.status==='Cancelado'||e.group&&!['SQL A','Todos'].includes(e.group))return;if(!e.joined&&Number(e.attendees)>=Number(e.capacity)){toast('Este encontro está lotado.');return;}e.joined=!e.joined;e.attendees=Math.max(0,(Number(e.attendees)||0)+(e.joined?1:-1));if(e.joined)note(state,'Inscrição confirmada: '+e.title,'events');finish(e.joined?'Presença confirmada.':'Inscrição cancelada.');},
-    eventDetails(id){const c=get();const e=c.events.find(item=>String(item.id)===String(id)&&item.status!=='Cancelado');if(e){c.selectedEvent=c.selectedEvent===String(id)?'':String(id);finish();}},
+    rsvp(id){const c=get(),e=c.events.find(e=>String(e.id)===String(id));if(!e||!eventVisible(e))return;if(e.studyGroupId)return window.StudyGroups.toggleMeeting(e.id);if(!e.joined&&Number(e.attendees)>=Number(e.capacity)){toast('Este encontro está lotado.');return;}e.joined=!e.joined;e.attendees=Math.max(0,(Number(e.attendees)||0)+(e.joined?1:-1));if(e.joined){record('event_rsvp',id,{eventId:id,subject:e.title});note(state,'Inscrição confirmada: '+e.title,'events');}finish(e.joined?'Presença confirmada.':'Inscrição cancelada.');},
+    eventDetails(id){const c=get();const e=c.events.find(item=>String(item.id)===String(id)&&eventVisible(item));if(e){c.selectedEvent=c.selectedEvent===String(id)?'':String(id);finish();}},
     eventCalendar(id){
-      const e=get().events.find(item=>String(item.id)===String(id)&&item.joined&&item.status!=='Cancelado');if(!e)return;
+      const e=get().events.find(item=>String(item.id)===String(id)&&item.joined&&eventVisible(item));if(!e)return;
       const begin=new Date(e.day+'T'+e.hour+':00-03:00');if(!Number.isFinite(begin.getTime())){toast('A data deste encontro precisa ser atualizada.');return;}
       const format=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
       const escapeICS=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
       const data=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LakeForge//Forge Learn Demo//PT-BR','BEGIN:VEVENT','UID:forge-learn-demo-'+String(id).replace(/[^a-zA-Z0-9-]/g,'')+'@example.invalid','DTSTAMP:'+format(new Date()),'DTSTART:'+format(begin),'DURATION:PT1H','SUMMARY:'+escapeICS(e.title)+' (Demonstração)','DESCRIPTION:'+escapeICS(e.description+' · Duração fictícia de 1 hora. Confirme a duração antes de usar em evento real.'),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
       downloadText('forge-learn-evento.ics',data,'text/calendar;charset=utf-8');toast('Convite demonstrativo baixado.');
     },
-    challengeJoin(id){const ch=get().challenges.find(x=>x.id===id);if(ch){ch.joined=true;finish('Desafio adicionado às suas práticas.');}},
-    challengeDone(id){const ch=get().challenges.find(x=>x.id===id),answer=val('ca'+id);if(!ch||ch.done||!answer){toast('Escreva sua solução.');return;}ch.done=true;ch.answer=answer;if(typeof track==='function')track('challenge_submit',{id:ch.id,author:'Você'});updatePoints(ch.reward);note(state,'Você concluiu o desafio '+ch.title+'.','leaderboard');finish('Desafio concluído. +'+ch.reward+' pontos.');},
+    challengeJoin(id){const ch=get().challenges.find(x=>x.id===id);if(ch&&!ch.joined){ch.joined=true;record('challenge_join',id,{subject:ch.title});finish('Desafio adicionado às suas práticas.');}},
+    challengeDone(id){const ch=get().challenges.find(x=>x.id===id),answer=val('ca'+id);if(!ch||!ch.joined||ch.done||!answer){toast('Escreva sua solução.');return;}ch.done=true;ch.answer=answer;record('challenge_submit',ch.id,{id:ch.id,subject:ch.title,author:'Você'});note(state,'Você concluiu o desafio '+ch.title+'.','leaderboard');finish('Desafio concluído.');},
     rankOpt(){const c=get();if(!c.directoryVisible){toast('Seu perfil está oculto do diretório.');return;}c.shownRank=!c.shownRank;finish(c.shownRank?'Perfil demonstrativo visível no ranking.':'Seu perfil foi ocultado do ranking.');},
     resourceFilter(){const c=get();c.resourceSearch=val('rs');c.resourceMode=val('rm')||'Todos';finish();},
-    resourceSave(id){const c=get();finish(toggle(c.resourceSaved,id)?'Recurso salvo.':'Recurso removido.');},
-    resourceDownload(id){const a=assetList.find(a=>a.id===id);if(!a)return;downloadText(a.id+'-forge-learn.txt',a.title+'\n\n'+a.text,'text/plain;charset=utf-8');toast('Recurso baixado.');},
+    resourceSave(id){const c=get();if(!assetList.some(a=>a.id===id))return;const saved=toggle(c.resourceSaved,id);if(saved)record('resource_save',id,{resourceId:id});finish(saved?'Recurso salvo.':'Recurso removido.');},
+    resourceDownload(id){const a=assetList.find(a=>a.id===id);if(!a)return;downloadText(a.id+'-forge-learn.txt',a.title+'\n\n'+a.text,'text/plain;charset=utf-8');record('community_resource_download',id,{resourceId:id,subject:a.title});toast('Recurso baixado.');},
     noticeFilter(){get().noticeFilter=val('nf')||'Caixa de entrada';finish();},
     savePreferences(){const c=get();for(const key of Object.keys(c.preferences))if(byId('pref-'+key))c.preferences[key]=Boolean(byId('pref-'+key).checked);c.preferencesOpen=true;finish('Preferências de avisos locais salvas.');},
     archiveNotification(id){const n=get().notifications.find(n=>n.id===id);if(n){n.archived=!n.archived;n.read=true;finish(n.archived?'Aviso arquivado.':'Aviso restaurado.');}},

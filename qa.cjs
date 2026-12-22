@@ -18,10 +18,13 @@ const sandbox = {
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
-for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js']) {
+for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),sandbox,{filename:file});
 }
 vm.runInContext(`
+register('inbox','Caixa de entrada',s=>Inbox.render(s));register('admin-priority-inbox','Caixa de entrada prioritária',s=>Inbox.renderAdmin(s));register('study-groups','Grupos de estudo',s=>StudyGroups.render(s));
+ register('referrals','Indicações',s=>Referrals.render(s));
+ register('admin-referrals','Programa de indicações',s=>Referrals.renderAdmin(s));
  let result=[];
  for (const [id, route] of routes) {
    navigate(id);
@@ -115,4 +118,19 @@ vm.runInContext(`
  assert.equal(verifiedEnrollmentEvents({events:[{id:'test',displayName:'QA',course:'SQL',registeredAt:'2025-01-01',status:'confirmed',verified:true,publicConsent:false}]}).length,0);
  assert.equal(enrollmentInterval(()=>0),15000);assert.equal(enrollmentInterval(()=>0.99999999),90000);
  console.log('Currículo: 33 módulos, 8 percursos, 360h únicas; feed público vazio e intervalo 15 a 90 segundos verificados.');
+`,sandbox);
+
+vm.runInContext(`
+ state.role='community';
+ const xpBefore=state.gamification.ledger.length;
+ track('post_create',{key:'qa-credit-unique',subject:'Teste'});
+ track('post_create',{key:'qa-credit-unique',subject:'Teste'});
+ assert.equal(state.gamification.ledger.length,xpBefore+1);
+ assert.equal(state.gamification.ledger.at(-1).points,8);
+ state.role='admin';track('post_create',{key:'qa-admin-credit'});
+ assert.equal(state.gamification.ledger.length,xpBefore+1);
+ state.role='community';navigate('leaderboard');
+ assert(document.getElementById('app').innerHTML.includes('Ranking da comunidade'));
+ state.sidebarCollapsed=true;refresh();assert(document.getElementById('app').innerHTML.includes('sidebar-collapsed'));
+ console.log('XP idempotente, atividade administrativa excluída, ranking e menu retrátil verificados.');
 `,sandbox);
