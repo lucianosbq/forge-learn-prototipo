@@ -1,0 +1,28 @@
+/* Forge Learn — comparação e acompanhamento dos planos. */
+.plans-page{max-width:1180px;margin:auto}
+.plan-current{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.plan-current h2{margin:8px 0 2px}.plan-current p{margin:6px 0 0}
+.plan-current .actions{max-width:400px;align-items:stretch}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.plan-card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.plan-card h2,.plan-card p{margin:0}
+.plan-card-head{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.plan-card-head h2{white-space:normal}
+.plan-highlight{border:2px solid var(--blue);padding:clamp(15px,2vw,24px)}
+.plan-price{white-space:normal;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;line-height:1.15;margin:12px 0 3px;color:var(--ink)}
+.plan-price strong{font-size:clamp(25px,3.5vw,38px);font-weight:600;letter-spacing:-.045em}
+.plan-price span{color:var(--muted)}
+.plan-card ul{padding:14px 0 0 20px;border-top:1px solid var(--line);display:grid;gap:12px;flex:1;margin:12px 0 6px}
+.plan-card li{padding-left:3px;color:var(--ink)}
+.plan-card-action{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:48px}
+.plan-card-action button{width:100%}
+.plan-confirm{border:2px solid var(--blue);scroll-margin-top:100px;outline:none}
+.plan-summary{display:grid;gap:6px;margin:0}
+.plan-summary>div{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}
+.plan-summary dt{color:var(--muted)}.plan-summary dd{margin:0;font-weight:600}
+.plan-history-row,.plan-admin-row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0}
+.plan-history-row:last-child,.plan-admin-row:last-child{border:0}
+.plan-history-row small,.plan-admin-row small{display:block;color:var(--muted)}
+.plan-admin-row p{margin:6px 0}
+@media(max-width:960px){.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.plan-card:last-child{grid-column:1/-1}}
+@media(max-width:650px){.plan-grid{grid-template-columns:1fr}.plan-card:last-child{grid-column:auto}.plan-current .actions,.plan-current .actions button{width:100%;max-width:none}.plan-card-price{font-size:30px}.plan-summary>div{display:grid;gap:4px}}

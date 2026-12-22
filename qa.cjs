@@ -18,11 +18,11 @@ const sandbox = {
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
-for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js']) {
+for (const file of ['app.js','student.js','community.js','admin.js','curriculum.js','enrollments.js','student-support.js','gamification.js','study-groups.js','referrals.js','inbox.js','onboarding.js','plans.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),sandbox,{filename:file});
 }
 vm.runInContext(`
-register('inbox','Caixa de entrada',s=>Inbox.render(s));register('admin-priority-inbox','Caixa de entrada prioritária',s=>Inbox.renderAdmin(s));register('study-groups','Grupos de estudo',s=>StudyGroups.render(s));
+register('plans','Meu plano',s=>Plans.render(s));register('admin-plans','Planos e solicitações',s=>Plans.renderAdmin(s));register('inbox','Caixa de entrada',s=>Inbox.render(s));register('admin-priority-inbox','Caixa de entrada prioritária',s=>Inbox.renderAdmin(s));register('study-groups','Grupos de estudo',s=>StudyGroups.render(s));
  register('referrals','Indicações',s=>Referrals.render(s));
  register('admin-referrals','Programa de indicações',s=>Referrals.renderAdmin(s));
  let result=[];

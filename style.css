@@ -128,3 +128,26 @@ form:has(#student-note-input){display:grid;gap:12px}form:has(#student-note-input
 @media(max-width:760px){.sidebar{display:none}.sidebar.open{display:flex}.sidebar-toggle{display:none}.ranking-row{grid-template-columns:22px 30px minmax(0,1fr) auto;gap:7px;padding:9px}.ranking-avatar{width:30px;height:30px}.ranking-points{font-size:12px}.ranking-name small{font-size:11px}}
 
 @media(max-height:420px){.sidebar{overflow:auto}.sidebar .context{display:none}.sidebar nav{flex:1 0 auto;overflow:visible}.sidebar .brand img{max-width:68px}}
+
+.enrollment-notice{left:50%;right:auto;bottom:max(24px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 28px);transform:translate(-50%,calc(100% + 36px));opacity:0;will-change:transform,opacity;transition:transform .42s cubic-bezier(.2,.78,.22,1),opacity .4s}
+.enrollment-notice.visible{transform:translate(-50%,0);opacity:1}.enrollment-avatar{border-radius:50%;flex:none}
+@media(prefers-reduced-motion:reduce){.enrollment-notice,.enrollment-notice.visible{transition:none;transform:translate(-50%,0)}}
+
+/* Compact navigation control and discreet, keyboard-accessible scrolling. */
+.sidebar .sidebar-toggle{box-sizing:border-box;width:38px;height:38px;min-height:38px;flex:0 0 38px;border:none;background:#183244;color:#b8d9ee;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:7px;margin:4px 0 8px}
+.sidebar .sidebar-toggle:hover,.sidebar .sidebar-toggle:focus-visible{background:#24465b;color:#fff}
+.sidebar .sidebar-toggle svg{display:block;width:24px;height:24px;min-width:24px;min-height:24px;flex:none}
+.sidebar nav{scrollbar-width:thin;scrollbar-color:#4b6e83 transparent}
+.sidebar nav::-webkit-scrollbar{width:5px;height:5px}
+.sidebar nav::-webkit-scrollbar-track{background:transparent}
+.sidebar nav::-webkit-scrollbar-thumb{background:#4b6e83;border-radius:8px}
+.sidebar nav::-webkit-scrollbar-button{display:none}
+@media(min-width:761px){.sidebar-collapsed .sidebar nav{scrollbar-width:none}.sidebar-collapsed .sidebar nav::-webkit-scrollbar{width:0}.sidebar-collapsed .sidebar .navbtn{margin-inline:4px;width:calc(100% - 8px)}.sidebar-collapsed .account-sidebar .account-trigger{border-radius:10px}}
+@media(max-width:760px){.sidebar .sidebar-toggle{display:none}}
+
+/* Keep the course cover proportional even with one enrolled course. */
+.student-courses{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))!important;justify-items:stretch}
+.student-courses .student-course{width:100%;max-width:410px}
+.student-courses .student-course-art{aspect-ratio:16/9!important;height:auto!important;max-height:231px}
+.student-course-head>.card{max-width:440px;width:100%}
+@media(max-width:480px){.student-courses .student-course{max-width:100%}.student-courses .student-course-art{max-height:none}}
