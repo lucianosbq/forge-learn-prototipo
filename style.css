@@ -183,3 +183,11 @@ main .row>label+button{margin-top:0}
 .enrollment-copy{overflow-wrap:anywhere}
 .enrollment-copy small{display:block;font-weight:500}
 @media(max-width:480px){.enrollment-notice{bottom:18px;width:calc(100vw - 28px);grid-template-columns:42px minmax(0,1fr) 24px}.enrollment-avatar{width:42px;height:42px}}
+
+/* Status indicator on the public banner gently breathes. */
+.public-topstrip-dot{animation:forge-status-breathe 2.8s ease-in-out infinite;flex:none}
+@keyframes forge-status-breathe{
+  0%,100%{opacity:.50;background:#65d6a8;box-shadow:0 0 3px #58dca75c}
+  50%{opacity:1;background:#a4ffd5;box-shadow:0 0 7px #72f4bde0,0 0 15px #62e8ac70}
+}
+@media(prefers-reduced-motion:reduce){.public-topstrip-dot{animation:none;opacity:1}}
